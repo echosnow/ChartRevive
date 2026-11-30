@@ -1,0 +1,22 @@
+# Core runtime
+pymupdf>=1.24,<2
+opencv-python>=4.10,<5
+numpy>=1.26,<3
+pandas>=2.2,<3
+scipy>=1.13,<2
+scikit-image>=0.24,<1
+scikit-learn>=1.5,<2
+matplotlib>=3.9,<4
+seaborn>=0.13,<1
+
+# Web UI / config / validation
+streamlit>=1.40,<2
+pydantic>=2.9,<3
+jinja2>=3.1,<4
+pyyaml>=6,<7
+
+# OCR (CPU ONNX; no Paddle/Tesseract required)
+rapidocr-onnxruntime==1.2.3
+
+# Dev / test
+pytest>=8,<9

@@ -1,0 +1,207 @@
+"""Line-chart series extraction via colour clustering + column sampling."""
+
+from __future__ import annotations
+
+import math
+import warnings
+from dataclasses import dataclass, field
+
+import cv2
+import numpy as np
+from sklearn.cluster import KMeans
+from sklearn.exceptions import ConvergenceWarning
+
+from chartrevive.schema import AxisSpec, DataPoint, Series
+from chartrevive.vision.plot_area import PlotArea
+
+
+def fit_kmeans(pixels: np.ndarray, k: int) -> KMeans:
+    """KMeans without noisy ConvergenceWarnings on duplicate colours."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", ConvergenceWarning)
+        return KMeans(n_clusters=k, n_init=5, random_state=0).fit(pixels)
+
+
+@dataclass
+class LineResult:
+    series: list[Series] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    overlay: np.ndarray | None = None
+
+
+def _merge_centers(centers: np.ndarray, threshold: float = 60.0) -> list[list[int]]:
+    groups: list[list[int]] = []
+    for i, center in enumerate(centers):
+        for group in groups:
+            if np.linalg.norm(center - centers[group[0]]) < threshold:
+                group.append(i)
+                break
+        else:
+            groups.append([i])
+    return groups
+
+
+def _sample_columns(mask: np.ndarray) -> list[tuple[int, float]]:
+    """Column-wise median y with simple tracking through multi-segment columns."""
+    points: list[tuple[int, float]] = []
+    prev_y: float | None = None
+    for x in range(mask.shape[1]):
+        ys = np.where(mask[:, x])[0]
+        if ys.size == 0:
+            continue
+        # Split into contiguous runs so a crossing line does not average two
+        # different branches together.
+        splits = np.where(np.diff(ys) > 2)[0] + 1
+        runs = np.split(ys, splits)
+        if len(runs) == 1 or prev_y is None:
+            y = float(np.median(ys))
+        else:
+            y = float(
+                min(
+                    (float(np.median(run)) for run in runs),
+                    key=lambda v: abs(v - prev_y),
+                )
+            )
+        points.append((x, y))
+        prev_y = y
+    return points
+
+
+def _filter_components(mask: np.ndarray, min_area: int = 40) -> np.ndarray:
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), 8)
+    keep = np.zeros_like(mask, dtype=bool)
+    roi_w = mask.shape[1]
+    for i in range(1, n):
+        x, y, w, h, area = stats[i]
+        if area < min_area:
+            continue
+        # Drop legend swatches: tiny, wide-ish blobs in the corner.
+        if w < 0.08 * roi_w and area < 250:
+            continue
+        keep[labels == i] = True
+    return keep
+
+
+def _hex_color(bgr: np.ndarray) -> str:
+    b, g, r = [int(max(0, min(255, round(float(v))))) for v in bgr[:3]]
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def _dark_line_fallback(
+    image: np.ndarray, area: PlotArea, x_axis: AxisSpec, y_axis: AxisSpec
+) -> LineResult:
+    roi = area.crop(image)
+    gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+    _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    # Remove the axes border and keep only components that span the plot.
+    border = 3
+    binary[:border, :] = 0
+    binary[-border:, :] = 0
+    binary[:, :border] = 0
+    binary[:, -border:] = 0
+    mask = _filter_components(binary > 0, min_area=80)
+    pts = _sample_columns(mask)
+    if len(pts) < 10:
+        return LineResult(warnings=["no line pixels found"])
+    points: list[DataPoint] = []
+    for lx, ly in pts:
+        gx, gy = area.left + lx, area.top + ly
+        xv = x_axis.pixel_to_value(gx)
+        yv = y_axis.pixel_to_value(gy)
+        if math.isfinite(xv) and math.isfinite(yv):
+            points.append(
+                DataPoint(x=xv, y=yv, pixel=(float(gx), float(gy)), confidence=0.5)
+            )
+    if len(points) > 120:
+        idx = np.linspace(0, len(points) - 1, 120).astype(int)
+        points = [points[i] for i in idx]
+    return LineResult(series=[Series(name="series 1", color="#000000", points=points)])
+
+
+def extract_lines(
+    image: np.ndarray,
+    area: PlotArea,
+    x_axis: AxisSpec,
+    y_axis: AxisSpec,
+    max_series: int = 6,
+    max_points: int = 120,
+) -> LineResult:
+    """Extract coloured line series; fall back to a single dark line."""
+    roi = area.crop(image)
+    if roi.size == 0 or not x_axis.calibrated or not y_axis.calibrated:
+        return LineResult(warnings=["invalid plot area or uncalibrated axes"])
+
+    hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+    colored = (
+        (hsv[:, :, 1] > 60)
+        & (hsv[:, :, 2] > 40)
+        & (hsv[:, :, 2] < 250)
+    )
+    if int(colored.sum()) < 120:
+        return _dark_line_fallback(image, area, x_axis, y_axis)
+
+    pixels = roi[colored].reshape(-1, 3).astype(np.float32)
+    k = max(2, min(max_series + 1, 6, len(pixels)))
+    kmeans = fit_kmeans(pixels, k)
+    full_labels = np.full(colored.shape, -1, dtype=int)
+    full_labels[colored] = kmeans.labels_
+
+    groups = _merge_centers(kmeans.cluster_centers_, threshold=60.0)
+    series: list[Series] = []
+    for group in groups:
+        mask = np.isin(full_labels, group)
+        if int(mask.sum()) < 150:
+            continue
+        clean = _filter_components(mask, min_area=40)
+        pts = _sample_columns(clean)
+        if len(pts) < 10:
+            continue
+        x_span = pts[-1][0] - pts[0][0]
+        if x_span < 0.25 * roi.shape[1]:
+            continue
+        coverage = len(pts) / max(1, roi.shape[1])
+        density = int(clean.sum()) / max(1, roi.shape[0] * roi.shape[1])
+        confidence = float(np.clip(0.45 + 0.35 * coverage + 0.2 * min(1.0, density * 20), 0, 1))
+
+        points: list[DataPoint] = []
+        for lx, ly in pts:
+            gx, gy = area.left + lx, area.top + ly
+            xv = x_axis.pixel_to_value(gx)
+            yv = y_axis.pixel_to_value(gy)
+            if not (math.isfinite(xv) and math.isfinite(yv)):
+                continue
+            points.append(
+                DataPoint(
+                    x=xv,
+                    y=yv,
+                    pixel=(float(gx), float(gy)),
+                    confidence=confidence,
+                )
+            )
+        if len(points) < 5:
+            continue
+        if len(points) > max_points:
+            idx = np.linspace(0, len(points) - 1, max_points).astype(int)
+            points = [points[i] for i in idx]
+        color = _hex_color(kmeans.cluster_centers_[group[0]])
+        series.append(
+            Series(
+                name=f"series {len(series) + 1}",
+                color=color,
+                points=points,
+            )
+        )
+
+    if not series:
+        return LineResult(warnings=["no coloured line series found"])
+    return LineResult(series=series)
+
+
+def render_line_overlay(image: np.ndarray, result: LineResult) -> np.ndarray:
+    out = image.copy()
+    colors = [(0, 200, 0), (0, 0, 255), (255, 0, 0), (0, 165, 255), (128, 0, 128)]
+    for i, s in enumerate(result.series):
+        color = colors[i % len(colors)]
+        for p in s.points:
+            cv2.circle(out, (int(p.pixel[0]), int(p.pixel[1])), 1, color, -1)
+    return out

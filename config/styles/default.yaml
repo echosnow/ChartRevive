@@ -1,0 +1,18 @@
+name: default
+width_mm: 89
+height_mm: 60
+dpi: 300
+font_family: Arial
+font_size: 7
+axes_linewidth: 0.8
+grid: false
+spines: [left, bottom]
+colors: ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#F0E442", "#56B4E9"]
+line_width: 1.2
+line_marker: o
+line_marker_size: 3.0
+scatter_size: 18
+bar_width: 0.8
+legend_frameon: false
+legend_fontsize: 6
+export_formats: [png, pdf]

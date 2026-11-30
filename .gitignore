@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# App/runtime
+outputs/
+*.log
+.streamlit/
+
+# Generated data (keep the folder convention, not the images)
+data/synthetic/
+data/synthetic_eval/
+data/real/*
+!data/real/README.md
+
+# OS
+Thumbs.db
+desktop.ini
