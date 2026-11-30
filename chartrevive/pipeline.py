@@ -13,6 +13,7 @@ from chartrevive.io.image import crop_box, load_image, sha256_file
 from chartrevive.io.pdf import render_page
 from chartrevive.schema import AxisSpec, ChartSpec, SourceInfo
 from chartrevive.vision.bar import extract_bars
+from chartrevive.vision.labels import associate_legend, extract_axis_labels
 from chartrevive.vision.line import extract_lines
 from chartrevive.vision.plot_area import PlotArea, detect_plot_area
 from chartrevive.vision.scatter import extract_scatter
@@ -38,6 +39,7 @@ class PipelineOptions:
     max_series: int = 6
     dpi: int = 300
     style: str = "default"
+    extract_labels: bool = True
 
 
 @dataclass
@@ -112,12 +114,13 @@ def _axis_from(
     return axis, ticks
 
 
-def run_pipeline(
-    source: str | Path,
-    options: PipelineOptions | None = None,
+def _run_on_image(
+    image: np.ndarray,
+    source_info: SourceInfo,
+    options: PipelineOptions,
+    initial_warnings: list[str] | None = None,
 ) -> PipelineResult:
-    options = options or PipelineOptions()
-    image, source_info, warnings = _load_source(source, options)
+    warnings = list(initial_warnings or [])
     area = detect_plot_area(image)
     if area.confidence < 0.5:
         warnings.append(f"low-confidence plot area (confidence={area.confidence:.2f})")
@@ -182,6 +185,18 @@ def run_pipeline(
     warnings.extend(getattr(extracted, "warnings", []))
     if not spec.series:
         warnings.append("no data series extracted")
+
+    if options.extract_labels and spec.series:
+        try:
+            x_label, y_label = extract_axis_labels(image, area)
+            if x_label:
+                spec.axes["x"].label = x_label
+            if y_label:
+                spec.axes["y"].label = y_label
+            spec.series = associate_legend(image, area, spec.series)
+        except Exception as exc:  # labels are a bonus, never fatal
+            warnings.append(f"label OCR failed: {exc}")
+
     spec.warnings = warnings
     return PipelineResult(
         spec=spec,
@@ -191,6 +206,47 @@ def run_pipeline(
         y_ticks=y_ticks,
         warnings=warnings,
     )
+
+
+def run_pipeline(
+    source: str | Path,
+    options: PipelineOptions | None = None,
+) -> PipelineResult:
+    options = options or PipelineOptions()
+    image, source_info, warnings = _load_source(source, options)
+    return _run_on_image(image, source_info, options, warnings)
+
+
+def run_panels(
+    source: str | Path,
+    options: PipelineOptions | None = None,
+    max_panels: int = 8,
+) -> list[PipelineResult]:
+    """Run the pipeline on each detected subplot of a multi-panel figure."""
+    from chartrevive.vision.panels import detect_panels
+
+    options = options or PipelineOptions()
+    image, source_info, warnings = _load_source(source, options)
+    panels = detect_panels(image, max_panels=max_panels)
+    if len(panels) <= 1:
+        return [_run_on_image(image, source_info, options, warnings)]
+
+    results: list[PipelineResult] = []
+    for panel in panels:
+        x0, y0, x1, y1 = panel.bbox
+        crop = image[y0:y1, x0:x1]
+        panel_source = source_info.model_copy(
+            update={"bbox": (float(x0), float(y0), float(x1), float(y1))}
+        )
+        results.append(
+            _run_on_image(
+                crop,
+                panel_source,
+                options,
+                warnings,
+            )
+        )
+    return results
 
 
 def _hex_to_bgr(color: str | None, fallback: tuple[int, int, int]) -> tuple[int, int, int]:

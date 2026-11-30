@@ -21,7 +21,7 @@ def test_line_pipeline(tmp_path: Path):
     assert result.spec.axes["x"].calibrated
     assert result.spec.axes["y"].calibrated
     assert len(result.spec.series) == 1
-    assert len(result.spec.series[0].points) >= 10
+    assert 8 <= len(result.spec.series[0].points) <= 30
     metrics = evaluate_truth(truth, result.spec)
     assert metrics["nrmse"] < 0.02
 

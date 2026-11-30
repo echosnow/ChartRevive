@@ -6,11 +6,12 @@ import argparse
 import json
 from pathlib import Path
 
+from chartrevive.eval.real_eval import evaluate_real
 from chartrevive.eval.run_eval import evaluate_batch
 from chartrevive.eval.synth import generate_batch
 from chartrevive.export import export_package
 from chartrevive.io.image import save_image
-from chartrevive.pipeline import PipelineOptions, overlay_result, run_pipeline
+from chartrevive.pipeline import PipelineOptions, overlay_result, run_panels, run_pipeline
 
 
 def _parse_bbox(value: str | None) -> tuple[int, int, int, int] | None:
@@ -51,13 +52,33 @@ def _build_options(args: argparse.Namespace) -> PipelineOptions:
 
 def cmd_extract(args: argparse.Namespace) -> int:
     options = _build_options(args)
+    out_dir = Path(args.out)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    if args.panels:
+        results = run_panels(args.input, options, max_panels=args.max_panels)
+        for i, result in enumerate(results):
+            panel_dir = out_dir / f"panel_{i:02d}"
+            if args.overlay:
+                save_image(panel_dir / "overlay.png", overlay_result(result))
+            print(f"[panel {i}] {result.spec.summary()}")
+            for warning in result.warnings:
+                print(f"  warning: {warning}")
+            package = export_package(
+                result.spec,
+                panel_dir,
+                style_name=args.style,
+                render=not args.no_render,
+                original_image=result.image,
+            )
+            print(json.dumps(package, ensure_ascii=False, indent=2))
+        return 0
+
     result = run_pipeline(args.input, options)
     print(result.spec.summary())
     for warning in result.warnings:
         print(f"  warning: {warning}")
 
-    out_dir = Path(args.out)
-    out_dir.mkdir(parents=True, exist_ok=True)
     if args.overlay:
         save_image(out_dir / "overlay.png", overlay_result(result))
 
@@ -85,6 +106,13 @@ def cmd_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_real_eval(args: argparse.Namespace) -> int:
+    result = evaluate_real(args.dir, args.out)
+    print(json.dumps(result["summary"], ensure_ascii=False, indent=2))
+    print(f"figures: {result['n_figures']}; report: {result['report']}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="chartrevive",
@@ -107,6 +135,8 @@ def build_parser() -> argparse.ArgumentParser:
     extract.add_argument("--no-ocr", action="store_true", help="skip OCR (manual ticks only)")
     extract.add_argument("--no-render", action="store_true", help="do not execute figure.py")
     extract.add_argument("--overlay", action="store_true", help="save overlay.png")
+    extract.add_argument("--panels", action="store_true", help="split multi-panel figures")
+    extract.add_argument("--max-panels", type=int, default=8)
     extract.set_defaults(func=cmd_extract)
 
     synth = sub.add_parser("synth", help="generate synthetic charts with truth")
@@ -120,6 +150,11 @@ def build_parser() -> argparse.ArgumentParser:
     evaluation.add_argument("--out", default="data/synthetic_eval")
     evaluation.add_argument("--no-ocr", action="store_true")
     evaluation.set_defaults(func=cmd_eval)
+
+    real_eval = sub.add_parser("real-eval", help="run pipeline on data/real figures")
+    real_eval.add_argument("--dir", default="data/real")
+    real_eval.add_argument("--out", default="data/real_eval")
+    real_eval.set_defaults(func=cmd_real_eval)
     return parser
 
 

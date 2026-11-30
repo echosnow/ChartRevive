@@ -46,4 +46,5 @@ data/real/
 .\.venv\Scripts\python.exe cli.py real-eval --dir data\real --out data\real_eval
 ```
 
-> 该命令会在 V2 中实现；当前先按 README 的 CLI/UI 单图流程使用。
+脚本会为每张图输出 `overlay.png`、`spec.json`，并汇总 `real_report.csv`。  
+没有同名真值 JSON 时只跑抽取与覆盖层；有真值时计算 NRMSE/sMAPE 等指标。

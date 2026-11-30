@@ -28,6 +28,7 @@ def evaluate_batch(
             x_scale=truth["x_scale"],
             y_scale=truth["y_scale"],
             use_ocr=use_ocr,
+            extract_labels=False,
         )
         result = run_pipeline(image_path, options)
         metrics = evaluate_truth(truth, result.spec)

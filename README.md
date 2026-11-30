@@ -17,21 +17,25 @@
 |---|---|
 | 输入 PNG/JPG | ✅ |
 | 输入 PDF（按页渲染 + 手动框选图区） | ✅ |
-| 折线图抽取 | ✅ 颜色聚类 + 逐列采样，支持多系列 |
+| 折线图抽取 | ✅ 颜色聚类 + marker 检测（优先输出真实标记点，否则逐列采样），支持多系列 |
 | 散点图抽取 | ✅ 颜色聚类 + 连通域/分水岭拆分重叠点 |
 | 柱状图抽取（普通/分组） | ✅ 颜色聚类 + 矩形过滤 |
+| 轴标题 / 图例文字 OCR | ✅ x/y 轴标题 + 图例系列名（best-effort） |
+| 多面板切分（1xN / 2x1） | ✅ CLI `--panels`，按空槽切分并逐面板抽取（best-effort） |
 | 坐标轴刻度检测 + RapidOCR | ✅ 线性/对数轴，支持科学计数法与 `m×10^e` |
 | 轴标定 | ✅ RANSAC/最小二乘；也可手动传入 `--x-ticks/--y-ticks` |
 | 人工修正 | ✅ Streamlit 表格编辑；CLI 可导出后修改 |
 | 代码生成 + 执行 + 渲染比对 | ✅ Jinja2 模板 + 子进程 + SSIM/ORB |
 | 合成数据评测 | ✅ 300 张可生成；30 张基线已跑通 |
-| 单元/集成测试 | ✅ 20 个测试通过（含 PDF 路径） |
+| 真实图评测 harness | ✅ `data/real` + `cli.py real-eval` |
+| 单元/集成测试 | ✅ 23 个测试通过（含 PDF、标签、marker、多面板、真实图 harness） |
 
 ### 暂不支持（V2）
 
 - 多面板/子图自动切分、3D 图、雷达图、桑基图、地图；
 - 误差棒、堆叠柱、饼图/热力图自动抽取；
-- 轴标题/图例文本的自动 OCR（当前生成代码默认 `x`/`y` 标签，可在 `data.json` 或生成脚本中修改）；
+- 无 marker 的折线图仍使用逐列采样（会输出 120 个采样点，而不是原始数据点）；
+- 轴标题/图例 OCR 是 best-effort，失败时回退到 `x`/`y` 与 `series N`；
 - 对数轴的极端标签（如 `10^-3` 与自定义 formatter）可能需手动刻度兜底。
 
 ---
@@ -69,6 +73,13 @@ pip install -r requirements.txt
 
 # 跑评测
 .\.venv\Scripts\python.exe cli.py eval --n 30 --out data\synthetic_eval
+
+# 多面板图（1xN / 2x1）
+.\.venv\Scripts\python.exe cli.py extract figure.png --out outputs\panels `
+  --panels --chart-type line --style nature
+
+# 真实论文图评测（把图放到 data/real，可选同名 .json 真值）
+.\.venv\Scripts\python.exe cli.py real-eval --dir data\real --out data\real_eval
 ```
 
 手动刻度格式：`像素位置:数值`，多个用逗号分隔：
@@ -149,13 +160,13 @@ chartrevive/
 │   ├── pipeline.py            # 唯一业务入口 run_pipeline
 │   ├── export.py              # 导出可复现包
 │   ├── io/                    # 图片/PDF 输入
-│   ├── vision/                # 绘图区、刻度 OCR、折线/散点/柱状抽取
+│   ├── vision/                # 绘图区、刻度 OCR、轴标题/图例、多面板、折线/散点/柱状抽取
 │   ├── codegen/               # Jinja2 模板、执行、SSIM/ORB 比对
-│   └── eval/                  # 合成数据、指标、批量评测
+│   └── eval/                  # 合成数据、指标、批量评测、真实图 harness
 ├── config/styles/             # default.yaml / nature.yaml
-├── tests/                     # 20 个测试
+├── tests/                     # 23 个测试
 ├── notebooks/                 # 演示 notebook
-└── data/                      # 合成数据与评测结果
+└── data/                      # 合成数据、真实图与评测结果
 ```
 
 ---
@@ -167,14 +178,15 @@ chartrevive/
 
 | 指标 | 结果 |
 |---|---|
-| 平均 NRMSE | **0.0055** |
-| 平均 sMAPE | **0.0053** |
+| 平均 NRMSE | **0.0062** |
+| 平均 sMAPE | **0.0054** |
 | 成功率（NRMSE < 0.05） | **30/30 = 100%** |
 | x 轴标定平均 R² | **0.99999** |
 | y 轴标定平均 R² | **0.9637** |
+| 平均每系列输出点数 | ~20（marker 模式） |
 
 逐图报告：`data/synthetic_eval/eval_report.csv`。  
-说明：这是“干净合成图 + 已知图表类型/轴尺度”的上界；真实论文图会受低分辨率、压缩、密集文字、多面板影响，需人工复核。
+说明：这是“干净合成图 + 已知图表类型/轴尺度”的上界；真实论文图会受低分辨率、压缩、密集文字、多面板影响，需人工复核。折线图现在优先输出真实 marker 点；无 marker 时仍回退到逐列采样（最多 120 点）。
 
 ---
 
@@ -197,31 +209,45 @@ chartrevive/
 覆盖：
 
 - `test_calibration.py`：数字解析、线性/对数拟合、尺度建议；
-- `test_pipeline.py`：折线/散点/柱状端到端抽取（含 OCR）；
+- `test_pipeline.py`：折线/散点/柱状端到端抽取（含 OCR、marker 点）；
+- `test_labels.py`：轴标题与图例文字 OCR；
+- `test_panels.py`：1x2 多面板切分与逐面板抽取；
 - `test_codegen.py`：模板生成、子进程执行、预览图；
-- `test_export.py`：完整可复现包与 provenance。
+- `test_export.py`：完整可复现包与 provenance；
+- `test_pdf.py`：PDF 渲染 + 手动刻度路径；
+- `test_real_eval.py`：真实图评测 harness。
 
 ---
 
-## 8. 下一步（V2 路线）
+## 8. 已完成的 V2 项与下一步
+
+已完成：
 
 1. **轴标题与图例文本 OCR**：生成代码自动带真实 label / 系列名；
-2. **图例检测与颜色匹配**：替代当前按颜色自动命名；
-3. **标记点检测**：折线图输出原始 marker 点，而不是 120 个采样点；
-4. **多面板切分**、误差棒、堆叠柱、饼图/热力图；
-5. **点击式轴标定 UI**：减少手动输入像素；
-6. **VLM 辅助**：仅在结构假设/复杂版式时调用，数值仍由几何方法给出；
-7. **真实论文图评测集**：30—50 张 arXiv/PubMed 图 + WebPlotDigitizer silver truth。
+2. **图例文字关联**：用色块 + 邻近文本匹配系列名；
+3. **标记点检测**：折线图优先输出真实 marker 点，而不是 120 个采样点；
+4. **真实图评测 harness**：`data/real` + `cli.py real-eval`，可选同名真值 JSON。
+
+5. **无 marker 折线图**：用曲线拐点/抽样策略减少输出点数。
+
+下一步：
+
+1. **2x2 / 复杂多面板**、误差棒、堆叠柱、饼图/热力图；
+2. **点击式轴标定 UI**：减少手动输入像素；
+3. **VLM 辅助**：仅在结构假设/复杂版式时调用，数值仍由几何方法给出；
+4. **真实论文图评测集**：30—50 张 arXiv/PubMed 图 + WebPlotDigitizer silver truth；
+5. **面板级图表类型自动识别**：当前 `--panels` 对所有面板使用同一 `--chart-type`。
 
 ---
 
 ## 9. 已知限制
 
-- 自动轴检测对单面板、2D、标准坐标轴最稳；多面板/3D 不支持。
+- 自动轴检测对单面板、2D、标准坐标轴最稳；多面板只覆盖 1xN / 2x1 且有足够空槽的情况，2x2 与复杂版式仍需人工框选。
+- `--panels` 对所有面板使用同一 `--chart-type`；混合图型面板需逐面板运行。
 - PDF 高 DPI 渲染后轴标签会放大，自动 OCR 是 best-effort；PDF 场景建议用 `--x-ticks/--y-ticks` 手动提供刻度（`tests/test_pdf.py` 即走此路径）。
 - 对数轴的自动标定是 best-effort；极端 formatter 或旋转标签建议手动刻度。
 - 柱状图只支持普通/分组柱，堆叠柱未实现。
-- 轴标题/图例文字未自动识别，生成脚本默认 `x`/`y` 标签。
+- 轴标题/图例 OCR 是 best-effort，失败时生成脚本回退到 `x`/`y` 标签。
 - 抽取的是图像估计值，不能替代作者原始数据；正式使用需人工复核并保留出处。
 
 ---

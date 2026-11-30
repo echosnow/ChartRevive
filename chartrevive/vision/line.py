@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 import cv2
 import numpy as np
+from skimage.feature import peak_local_max
 from sklearn.cluster import KMeans
 from sklearn.exceptions import ConvergenceWarning
 
@@ -65,6 +66,24 @@ def _sample_columns(mask: np.ndarray) -> list[tuple[int, float]]:
         points.append((x, y))
         prev_y = y
     return points
+
+
+def _detect_markers(mask: np.ndarray) -> list[tuple[float, float]]:
+    """Detect marker centres as distance-transform peaks along the line."""
+    if mask.size == 0:
+        return []
+    dist = cv2.distanceTransform(mask.astype(np.uint8), cv2.DIST_L2, 5)
+    peak = float(dist.max())
+    if peak < 2.2:
+        return []
+    threshold = max(2.0, 0.5 * peak)
+    peaks = peak_local_max(
+        dist,
+        min_distance=4,
+        threshold_abs=threshold,
+        exclude_border=False,
+    )
+    return [(float(x), float(y)) for y, x in peaks]
 
 
 def _filter_components(mask: np.ndarray, min_area: int = 40) -> np.ndarray:
@@ -153,15 +172,29 @@ def extract_lines(
         if int(mask.sum()) < 150:
             continue
         clean = _filter_components(mask, min_area=40)
-        pts = _sample_columns(clean)
-        if len(pts) < 10:
+        marker_pts = _detect_markers(clean)
+        marker_mode = False
+        if len(marker_pts) >= 4:
+            marker_pts.sort(key=lambda p: p[0])
+            marker_span = marker_pts[-1][0] - marker_pts[0][0]
+            if marker_span >= 0.5 * roi.shape[1]:
+                pts = marker_pts
+                marker_mode = True
+        if not marker_mode:
+            pts = _sample_columns(clean)
+        if len(pts) < 5:
             continue
         x_span = pts[-1][0] - pts[0][0]
         if x_span < 0.25 * roi.shape[1]:
             continue
         coverage = len(pts) / max(1, roi.shape[1])
         density = int(clean.sum()) / max(1, roi.shape[0] * roi.shape[1])
-        confidence = float(np.clip(0.45 + 0.35 * coverage + 0.2 * min(1.0, density * 20), 0, 1))
+        if marker_mode:
+            confidence = float(0.8 + 0.15 * min(1.0, len(pts) / 10.0))
+        else:
+            confidence = float(
+                np.clip(0.45 + 0.35 * coverage + 0.2 * min(1.0, density * 20), 0, 1)
+            )
 
         points: list[DataPoint] = []
         for lx, ly in pts:
