@@ -128,8 +128,8 @@ artifacts/<run>/
 └── README.md             # 使用说明 + “图像估计”声明
 ```
 
-`artifacts/demo/` 是目前保留下来的唯一示例（一次真实 `extract` 的产出）；其余历史运行放在
-`artifacts/_archive/`。整个 `artifacts/` 不入版本库，随时可重建。
+`artifacts/demo/` 是目前保留下来的唯一示例（一次真实 `extract` 的产出）；其余运行产物
+不入版本库，随时可用 `extract` 重建出新的目录。
 
 `data.csv` 示例：
 
