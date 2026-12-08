@@ -9,6 +9,7 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+pytest-of-*/
 
 # ---------- 虚拟环境（762MB，切勿入库） ----------
 .venv/
