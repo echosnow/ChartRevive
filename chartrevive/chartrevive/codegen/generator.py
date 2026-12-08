@@ -9,8 +9,9 @@ from jinja2 import Environment, FileSystemLoader
 
 from chartrevive.schema import ChartSpec
 
-PACKAGE_ROOT = Path(__file__).resolve().parents[2]
-STYLE_DIR = PACKAGE_ROOT / "config" / "styles"
+# 风格与模板都随包分发（见 pyproject.toml 的 package-data），
+# 这样 pip 安装后依然能找到资源，而不是依赖仓库根目录的 config/。
+STYLE_DIR = Path(__file__).resolve().parents[1] / "styles"
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
 
 DEFAULT_PALETTE = [

@@ -10,21 +10,22 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 pytest-of-*/
+*.egg-info/
+build/
+dist/
 
 # ---------- 虚拟环境（762MB，切勿入库） ----------
 .venv/
 venv/
 
 # ---------- 运行时产物（可重新生成） ----------
-/chartrevive/outputs/
+/chartrevive/artifacts/
 *.log
 .streamlit/
+.pytest-tmp/
 
-# ---------- 生成数据：保留目录约定，不入库 ----------
-/chartrevive/data/synthetic/
-/chartrevive/data/synthetic_eval/
-/chartrevive/data/verify_eval/
-/chartrevive/data/real_eval/
+# ---------- 生成数据（大且可重建；data/real 是输入，不在此列） ----------
+/chartrevive/data/generated/
 
 # 真实论文图受版权约束，只保留说明文件
 /chartrevive/data/real/*

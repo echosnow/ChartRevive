@@ -19,10 +19,17 @@ from chartrevive.pipeline import PipelineOptions, overlay_result, run_pipeline
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}
 
 
-def evaluate_real(data_dir: str | Path, out_dir: str | Path) -> dict:
+def evaluate_real(
+    data_dir: str | Path,
+    out_dir: str | Path,
+    report_dir: str | Path | None = None,
+) -> dict:
     data_dir = Path(data_dir)
     out_dir = Path(out_dir)
+    # 逐图产物（overlay/spec）与汇总报告分开存放；不传时保持旧行为。
+    report_dir = Path(report_dir) if report_dir is not None else out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
+    report_dir.mkdir(parents=True, exist_ok=True)
 
     images = sorted(
         p for p in data_dir.iterdir() if p.suffix.lower() in IMAGE_SUFFIXES
@@ -63,14 +70,14 @@ def evaluate_real(data_dir: str | Path, out_dir: str | Path) -> dict:
         rows.append(row)
 
     df = pd.DataFrame(rows)
-    df.to_csv(out_dir / "real_report.csv", index=False, encoding="utf-8")
+    df.to_csv(report_dir / "real_report.csv", index=False, encoding="utf-8")
     summary = summarize(rows)
     summary["n_figures"] = float(len(rows))
-    (out_dir / "real_summary.json").write_text(
+    (report_dir / "real_summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
     )
     return {
         "summary": summary,
-        "report": str(out_dir / "real_report.csv"),
+        "report": str(report_dir / "real_report.csv"),
         "n_figures": len(rows),
     }

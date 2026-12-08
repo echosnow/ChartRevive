@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chartrevive"
+version = "0.1.0"
+description = "Paper figure -> structured data -> reproducible Matplotlib code"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+license = { text = "Proprietary (course project)" }
+authors = [{ name = "Airy", email = "lr_cybersecurity25@163.com" }]
+keywords = ["figure-digitization", "chart-extraction", "reproducibility", "matplotlib"]
+
+# 运行时依赖以 requirements.txt 为唯一真源，这里按 PEP 621 显式列出，
+# 两边保持一致（tests/test_packaging.py 会校验）。
+dependencies = [
+    "pymupdf>=1.24,<2",
+    "opencv-python>=4.10,<5",
+    "numpy>=1.26,<3",
+    "pandas>=2.2,<3",
+    "scipy>=1.13,<2",
+    "scikit-image>=0.24,<1",
+    "scikit-learn>=1.5,<2",
+    "matplotlib>=3.9,<4",
+    "seaborn>=0.13,<1",
+    "streamlit>=1.40,<2",
+    "pydantic>=2.9,<3",
+    "jinja2>=3.1,<4",
+    "pyyaml>=6,<7",
+    "rapidocr-onnxruntime==1.2.3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<9"]
+
+[project.scripts]
+chartrevive = "chartrevive.cli:main"
+
+[tool.setuptools]
+packages = [
+    "chartrevive",
+    "chartrevive.codegen",
+    "chartrevive.eval",
+    "chartrevive.io",
+    "chartrevive.vision",
+]
+
+[tool.setuptools.package-data]
+# 代码生成模板与风格预设随包分发，安装后仍可用。
+"chartrevive.codegen" = ["templates/*.j2"]
+"chartrevive" = ["styles/*.yaml"]
+
+[tool.pytest.ini_options]
+# 让 pytest 从仓库根直接找到包的源码，替代原先 conftest.py 里的 sys.path 操作。
+pythonpath = ["."]
+testpaths = ["tests"]

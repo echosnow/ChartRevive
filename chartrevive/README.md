@@ -55,31 +55,38 @@ uv pip install --python .\.venv\Scripts\python.exe -r requirements.txt
 conda create -n chartrevive python=3.11 -y
 conda activate chartrevive
 pip install -r requirements.txt
+
+# 方式 C：作为包安装（推荐用于长期使用，会注册 chartrevive 命令）
+pip install -e .
 ```
+
+`pyproject.toml` 与 `requirements.txt` 的依赖必须一致，`tests/test_packaging.py` 会校验这一点。
 
 ### 2.2 CLI
 
 ```powershell
-# 单张图片
-.\.venv\Scripts\python.exe cli.py extract data\synthetic\chart_0000.png `
-  --out outputs\demo_line --chart-type line --style nature --overlay
+# 单张图片（data/generated/ 下是生成出来的样例；也可指向自己的图）
+.\.venv\Scripts\python.exe -m chartrevive extract data\generated\synthetic\chart_0000.png `
+  --out artifacts\demo_line --chart-type line --style nature --overlay
 
 # PDF（page 从 0 开始）
-.\.venv\Scripts\python.exe cli.py extract paper.pdf --out outputs\pdf_demo `
+.\.venv\Scripts\python.exe -m chartrevive extract paper.pdf --out artifacts\pdf_demo `
   --page 3 --chart-type line --bbox 100,150,700,550
 
 # 生成合成数据
-.\.venv\Scripts\python.exe cli.py synth --n 30 --out data\synthetic_eval
+.\.venv\Scripts\python.exe -m chartrevive synth --n 30 --out data\generated\synthetic_eval
 
-# 跑评测
-.\.venv\Scripts\python.exe cli.py eval --n 30 --out data\synthetic_eval
+# 跑评测：数据集进 data/generated/，报告（小文件、作为结论证据）进 results/
+.\.venv\Scripts\python.exe -m chartrevive eval --n 30 `
+  --out data\generated\synthetic_eval --report-dir results\synthetic_eval
 
 # 多面板图（1xN / 2x1）
-.\.venv\Scripts\python.exe cli.py extract figure.png --out outputs\panels `
+.\.venv\Scripts\python.exe -m chartrevive extract figure.png --out artifacts\panels `
   --panels --chart-type line --style nature
 
 # 真实论文图评测（把图放到 data/real，可选同名 .json 真值）
-.\.venv\Scripts\python.exe cli.py real-eval --dir data\real --out data\real_eval
+.\.venv\Scripts\python.exe -m chartrevive real-eval --dir data\real `
+  --out data\generated\real_eval --report-dir results\real_eval
 ```
 
 手动刻度格式：`像素位置:数值`，多个用逗号分隔：
@@ -111,7 +118,7 @@ pip install -r requirements.txt
 ## 3. 输出包结构
 
 ```text
-outputs/<run>/
+artifacts/<run>/
 ├── data.csv              # 长表：series,x,y,x_err,y_err,confidence,status,pixel_x,pixel_y
 ├── data.json             # 完整 ChartSpec（轴、刻度、来源、警告）
 ├── figure.py             # 可执行 Matplotlib 脚本，只读取 data.csv
@@ -120,6 +127,9 @@ outputs/<run>/
 ├── provenance.json       # 来源、版本、警告、渲染/比对结果、编辑记录
 └── README.md             # 使用说明 + “图像估计”声明
 ```
+
+`artifacts/demo/` 是目前保留下来的唯一示例（一次真实 `extract` 的产出）；其余历史运行放在
+`artifacts/_archive/`。整个 `artifacts/` 不入版本库，随时可重建。
 
 `data.csv` 示例：
 
@@ -151,29 +161,36 @@ PDF/图片
 ### 代码结构
 
 ```text
-chartrevive/
-├── app.py                     # 薄 Streamlit UI（3 屏）
-├── cli.py                     # CLI：extract / synth / eval
-├── chartrevive/
-│   ├── schema.py              # ChartSpec/AxisSpec/Series/DataPoint/Provenance
-│   ├── calibration.py         # 数字解析、RANSAC 标定、log 轴
-│   ├── pipeline.py            # 唯一业务入口 run_pipeline
-│   ├── export.py              # 导出可复现包
-│   ├── io/                    # 图片/PDF 输入
-│   ├── vision/                # 绘图区、刻度 OCR、轴标题/图例、多面板、折线/散点/柱状抽取
-│   ├── codegen/               # Jinja2 模板、执行、SSIM/ORB 比对
-│   └── eval/                  # 合成数据、指标、批量评测、真实图 harness
-├── config/styles/             # default.yaml / nature.yaml
-├── tests/                     # 23 个测试
-├── notebooks/                 # 演示 notebook
-└── data/                      # 合成数据、真实图与评测结果
+chartrevive/                    # 仓库根（= 作业根目录下的 chartrevive/）
+├── app.py                      # 薄 Streamlit UI（3 屏）
+├── pyproject.toml              # 打包元数据、依赖、console script、pytest 配置
+├── requirements.txt            # 与 pyproject 依赖保持一致
+├── chartrevive/                # 可安装的包
+│   ├── cli.py                  # CLI：extract / synth / eval / real-eval
+│   ├── __main__.py             # 支持 python -m chartrevive
+│   ├── schema.py               # ChartSpec/AxisSpec/Series/DataPoint/Provenance
+│   ├── calibration.py          # 数字解析、RANSAC 标定、log 轴
+│   ├── pipeline.py             # 唯一业务入口 run_pipeline
+│   ├── export.py               # 导出可复现包
+│   ├── styles/                 # default.yaml / nature.yaml（随包分发）
+│   ├── io/                     # 图片/PDF 输入
+│   ├── vision/                 # 绘图区、刻度 OCR、轴标题/图例、多面板、折线/散点/柱状抽取
+│   ├── codegen/                # Jinja2 模板（随包分发）、执行、SSIM/ORB 比对
+│   └── eval/                   # 合成数据、指标、批量评测、真实图 harness
+├── tests/                      # 28 个测试（含打包契约校验）
+├── notebooks/                  # 演示 notebook
+├── data/
+│   ├── real/                   # 输入：真实论文图（入库仅 README）
+│   └── generated/              # 生成物：合成数据集、逐图评测产物（忽略）
+├── results/                    # 评测报告 csv/json（小文件，入库作为结论证据）
+└── artifacts/                  # 渲染产物（忽略；demo/ 为随仓库示例）
 ```
 
 ---
 
 ## 5. 评测结果（30 张合成图基线）
 
-评测脚本：`cli.py eval --n 30 --out data/synthetic_eval`。  
+评测脚本：`python -m chartrevive eval --n 30 --out data/generated/synthetic_eval --report-dir results/synthetic_eval`。  
 覆盖：折线/散点/柱状 × default/seaborn/nature × 线性/对数；每类 1—2 个系列。
 
 | 指标 | 结果 |
@@ -185,7 +202,7 @@ chartrevive/
 | y 轴标定平均 R² | **0.9637** |
 | 平均每系列输出点数 | ~20（marker 模式） |
 
-逐图报告：`data/synthetic_eval/eval_report.csv`。  
+逐图报告：`results/synthetic_eval/eval_report.csv`（随仓库提交，与可重生成的数据集分离）。  
 说明：这是“干净合成图 + 已知图表类型/轴尺度”的上界；真实论文图会受低分辨率、压缩、密集文字、多面板影响，需人工复核。折线图现在优先输出真实 marker 点；无 marker 时仍回退到逐列采样（最多 120 点）。
 
 ---

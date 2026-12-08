@@ -202,7 +202,7 @@ def main() -> None:
                 "导出风格", list_styles(), index=list_styles().index(st.session_state.style), key="export_style"
             )
             if st.button("生成代码并渲染", type="primary"):
-                out_dir = Path("outputs") / f"ui_{int(time.time())}"
+                out_dir = Path("artifacts") / f"ui_{int(time.time())}"
                 st.session_state.export_info = export_package(
                     result.spec,
                     out_dir,

@@ -6,12 +6,12 @@ import argparse
 import json
 from pathlib import Path
 
-from chartrevive.eval.real_eval import evaluate_real
-from chartrevive.eval.run_eval import evaluate_batch
-from chartrevive.eval.synth import generate_batch
-from chartrevive.export import export_package
-from chartrevive.io.image import save_image
-from chartrevive.pipeline import PipelineOptions, overlay_result, run_panels, run_pipeline
+from .eval.real_eval import evaluate_real
+from .eval.run_eval import evaluate_batch
+from .eval.synth import generate_batch
+from .export import export_package
+from .io.image import save_image
+from .pipeline import PipelineOptions, overlay_result, run_panels, run_pipeline
 
 
 def _parse_bbox(value: str | None) -> tuple[int, int, int, int] | None:
@@ -100,14 +100,19 @@ def cmd_synth(args: argparse.Namespace) -> int:
 
 
 def cmd_eval(args: argparse.Namespace) -> int:
-    result = evaluate_batch(n=args.n, out_dir=args.out, use_ocr=not args.no_ocr)
+    result = evaluate_batch(
+        n=args.n,
+        out_dir=args.out,
+        use_ocr=not args.no_ocr,
+        report_dir=args.report_dir,
+    )
     print(json.dumps(result["summary"], ensure_ascii=False, indent=2))
     print(f"report: {result['report']}")
     return 0
 
 
 def cmd_real_eval(args: argparse.Namespace) -> int:
-    result = evaluate_real(args.dir, args.out)
+    result = evaluate_real(args.dir, args.out, report_dir=args.report_dir)
     print(json.dumps(result["summary"], ensure_ascii=False, indent=2))
     print(f"figures: {result['n_figures']}; report: {result['report']}")
     return 0
@@ -141,19 +146,29 @@ def build_parser() -> argparse.ArgumentParser:
 
     synth = sub.add_parser("synth", help="generate synthetic charts with truth")
     synth.add_argument("--n", type=int, default=30)
-    synth.add_argument("--out", default="data/synthetic_eval")
+    synth.add_argument("--out", default="data/generated/synthetic_eval")
     synth.add_argument("--seed", type=int, default=0)
     synth.set_defaults(func=cmd_synth)
 
     evaluation = sub.add_parser("eval", help="run the synthetic benchmark")
     evaluation.add_argument("--n", type=int, default=30)
-    evaluation.add_argument("--out", default="data/synthetic_eval")
+    evaluation.add_argument("--out", default="data/generated/synthetic_eval")
+    evaluation.add_argument(
+        "--report-dir",
+        default="results/synthetic_eval",
+        help="where eval_report.csv / eval_summary.json go",
+    )
     evaluation.add_argument("--no-ocr", action="store_true")
     evaluation.set_defaults(func=cmd_eval)
 
     real_eval = sub.add_parser("real-eval", help="run pipeline on data/real figures")
     real_eval.add_argument("--dir", default="data/real")
-    real_eval.add_argument("--out", default="data/real_eval")
+    real_eval.add_argument("--out", default="data/generated/real_eval")
+    real_eval.add_argument(
+        "--report-dir",
+        default="results/real_eval",
+        help="where real_report.csv / real_summary.json go",
+    )
     real_eval.set_defaults(func=cmd_real_eval)
     return parser
 
