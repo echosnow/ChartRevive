@@ -1,0 +1,403 @@
+% ============================================================
+% 论文图表数据自动复现与规范重绘工具 —— 参考文献库
+% 说明：
+%   1. 本文件为 UTF-8 编码，建议使用 XeLaTeX/LuaLaTeX + Biber，
+%      或 Zotero/JabRef 直接导入。
+%   2. 2026 年部分条目为预印本/在线发表，正式引用前请核对出版信息。
+%   3. 会议论文的 pages 字段仅在已核实时填写；未填写不影响编译。
+% ============================================================
+
+% ---------- 综述 / 系统综述 ----------
+
+@article{huang2025pixels,
+  author  = {Huang, Kung-Hsiang and Chan, Hou Pong and Fung, Yi R. and Qiu, Haoyi and Zhou, Mingyang and Joty, Shafiq and Chang, Shih-Fu and Ji, Heng},
+  title   = {From Pixels to Insights: A Survey on Automatic Chart Understanding in the Era of Large Foundation Models},
+  journal = {IEEE Transactions on Knowledge and Data Engineering},
+  year    = {2025},
+  note    = {arXiv:2403.12027},
+  url     = {https://arxiv.org/abs/2403.12027}
+}
+
+@article{cedeno2026metadata,
+  author  = {Cede{\~n}o, Erick and Garijo, Daniel and Corcho, Oscar},
+  title   = {Metadata Extraction From Tables and Charts in Scientific Publications: A Systematic Literature Review},
+  journal = {Semantic Web Journal},
+  year    = {2026},
+  doi     = {10.1177/22104968261506439},
+  url     = {https://journals.sagepub.com/doi/10.1177/22104968261506439}
+}
+
+@article{alshetairy2024transformers,
+  author  = {Al-Shetairy, Mirna and Hindy, Hanan and Khattab, Dina and Aref, Mostafa M.},
+  title   = {Transformers Utilization in Chart Understanding: A Review of Recent Advances and Future Trends},
+  journal = {arXiv preprint arXiv:2410.13883},
+  year    = {2024},
+  url     = {https://arxiv.org/abs/2410.13883}
+}
+
+% ---------- 基准数据集：图表理解 / 问答 ----------
+
+@inproceedings{kahou2018figureqa,
+  author    = {Kahou, Samira Ebrahimi and Michalski, Vincent and Atkinson, Adam and Kadar, Akos and Trischler, Adam and Bengio, Yoshua},
+  title     = {{FigureQA}: An Annotated Figure Dataset for Visual Reasoning},
+  booktitle = {ICLR 2018 Workshop},
+  year      = {2018},
+  eprint    = {1710.07300},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  url       = {https://arxiv.org/abs/1710.07300}
+}
+
+@inproceedings{kafle2018dvqa,
+  author    = {Kafle, Kushal and Price, Brian and Cohen, Scott and Kanan, Christopher},
+  title     = {{DVQA}: Understanding Data Visualizations via Question Answering},
+  booktitle = {Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2018},
+  eprint    = {1801.08163},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  url       = {https://arxiv.org/abs/1801.08163}
+}
+
+@inproceedings{methani2020plotqa,
+  author    = {Methani, Nitesh and Ganguly, Pritha and Khapra, Mitesh M. and Kumar, Pratyush},
+  title     = {{PlotQA}: Reasoning over Scientific Plots},
+  booktitle = {Proceedings of the IEEE/CVF Winter Conference on Applications of Computer Vision (WACV)},
+  year      = {2020},
+  eprint    = {1909.00997},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  url       = {https://arxiv.org/abs/1909.00997}
+}
+
+@inproceedings{masry2022chartqa,
+  author    = {Masry, Ahmed and Long, Do Xuan and Tan, Jia Qing and Joty, Shafiq and Hoque, Enamul},
+  title     = {{ChartQA}: A Benchmark for Question Answering about Charts with Visual and Logical Reasoning},
+  booktitle = {Findings of the Association for Computational Linguistics: ACL 2022},
+  year      = {2022},
+  eprint    = {2203.10244},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url       = {https://arxiv.org/abs/2203.10244}
+}
+
+@article{masry2025chartqapro,
+  author  = {Masry, Ahmed and Islam, Mohammed Saidul and Ahmed, Mahir and Bajaj, Aayush and Kabir, Firoz and Kartha, Aaryaman and Laskar, Md Tahmid Rahman and Rahman, Mizanur and Rahman, Shadikur and Shahmohammadi, Mehrad and Thakkar, Megh and Parvez, Md Rizwan and Hoque, Enamul and Joty, Shafiq},
+  title   = {{ChartQAPro}: A More Diverse and Challenging Benchmark for Chart Question Answering},
+  journal = {arXiv preprint arXiv:2504.05506},
+  year    = {2025},
+  url     = {https://arxiv.org/abs/2504.05506}
+}
+
+@inproceedings{wang2024charxiv,
+  author    = {Wang, Zirui and Xia, Mengzhou and He, Luxi and Chen, Howard and Liu, Yitao and Zhu, Richard and Liang, Kaiqu and Wu, Xindi and Liu, Haotian and Malladi, Sadhika and Chevalier, Alexis and Arora, Sanjeev and Chen, Danqi},
+  title     = {{CharXiv}: Charting Gaps in Realistic Chart Understanding in Multimodal {LLMs}},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS), Datasets and Benchmarks Track},
+  year      = {2024},
+  eprint    = {2406.18521},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url       = {https://arxiv.org/abs/2406.18521}
+}
+
+@article{xia2024chartx,
+  author  = {Xia, Renqiu and Zhang, Bo and Ye, Hancheng and Yan, Xiangchao and Liu, Qi and Zhou, Hongbin and Chen, Zijun and Ye, Peng and Dou, Min and Shi, Botian and Yan, Junchi and Qiao, Yu},
+  title   = {{ChartX} and {ChartVLM}: A Versatile Benchmark and Foundation Model for Complicated Chart Reasoning},
+  journal = {arXiv preprint arXiv:2402.12185},
+  year    = {2024},
+  url     = {https://arxiv.org/abs/2402.12185}
+}
+
+@inproceedings{liu2024mmc,
+  author    = {Liu, Fuxiao and Wang, Xiaoyang and Yao, Wenlin and Chen, Jianshu and Song, Kaiqiang and Cho, Sangwoo and Yacoob, Yaser and Yu, Dong},
+  title     = {{MMC}: Advancing Multimodal Chart Understanding with Large-scale Instruction Tuning},
+  booktitle = {Proceedings of the 2024 Conference of the North American Chapter of the Association for Computational Linguistics (NAACL)},
+  year      = {2024},
+  eprint    = {2311.10774},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url       = {https://arxiv.org/abs/2311.10774}
+}
+
+@inproceedings{ahmed2023realcqa,
+  author    = {Ahmed, Saleem and Jawade, Bhavin and Pandey, Shubham and Setlur, Srirangaraj and Govindaraju, Venu},
+  title     = {{RealCQA}: Scientific Chart Question Answering as a Test-bed for First-Order Logic},
+  booktitle = {Proceedings of the International Conference on Document Analysis and Recognition (ICDAR)},
+  year      = {2023},
+  eprint    = {2308.01979},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  url       = {https://arxiv.org/abs/2308.01979}
+}
+
+@inproceedings{kantharaj2022charttotext,
+  author    = {Kantharaj, Shankar and Leong, Rixie Tiffany Ko and Lin, Xiang and Masry, Ahmed and Thakkar, Megh and Hoque, Enamul and Joty, Shafiq},
+  title     = {{Chart-to-Text}: A Large-Scale Benchmark for Chart Summarization},
+  booktitle = {Proceedings of the 60th Annual Meeting of the Association for Computational Linguistics (ACL)},
+  year      = {2022},
+  eprint    = {2203.06486},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url       = {https://arxiv.org/abs/2203.06486}
+}
+
+% ---------- 图表数据抽取方法 ----------
+
+@inproceedings{luo2021chartocr,
+  author    = {Luo, Junyu and Li, Zekun and Wang, Jinpeng and Lin, Chin-Yew},
+  title     = {{ChartOCR}: Data Extraction From Charts Images via a Deep Hybrid Framework},
+  booktitle = {Proceedings of the IEEE/CVF Winter Conference on Applications of Computer Vision (WACV)},
+  pages     = {1917--1925},
+  year      = {2021},
+  url       = {https://openaccess.thecvf.com/content/WACV2021/html/Luo_ChartOCR_Data_Extraction_From_Charts_Images_via_a_Deep_Hybrid_WACV_2021_paper.html}
+}
+
+@inproceedings{cliche2017scatteract,
+  author    = {Cliche, Mathieu and others},
+  title     = {{ScatterAct}: Automated Extraction of Data from Scatter Plots},
+  booktitle = {Machine Learning and Knowledge Discovery in Databases (ECML PKDD)},
+  year      = {2017},
+  eprint    = {1704.06687},
+  archivePrefix = {arXiv},
+  primaryClass  = {stat.ML},
+  url       = {https://arxiv.org/abs/1704.06687}
+}
+
+@inproceedings{lal2023lineformer,
+  author    = {Lal, Jay and Mitkari, Aditya and Bhosale, Mahesh and Doermann, David},
+  title     = {{LineFormer}: Rethinking Line Chart Data Extraction as Instance Segmentation},
+  booktitle = {Proceedings of the International Conference on Document Analysis and Recognition (ICDAR)},
+  year      = {2023},
+  eprint    = {2305.01837},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  url       = {https://arxiv.org/abs/2305.01837}
+}
+
+@inproceedings{jung2017chartsense,
+  author    = {Jung, Daekyoung and Kim, Wonjae and Song, Hyunjoo and Hwang, Jeong-in and Lee, Bongshin and Kim, Bohyoung and Seo, Jinwook},
+  title     = {{ChartSense}: Interactive Data Extraction from Chart Images},
+  booktitle = {Proceedings of the 2017 CHI Conference on Human Factors in Computing Systems},
+  pages     = {6706--6717},
+  year      = {2017},
+  doi       = {10.1145/3025453.3025957},
+  url       = {https://dl.acm.org/doi/10.1145/3025453.3025957}
+}
+
+@misc{rohatgi2022webplotdigitizer,
+  author       = {Rohatgi, Ankit},
+  title        = {{WebPlotDigitizer}},
+  year         = {2022},
+  howpublished = {\url{https://automeris.io/WebPlotDigitizer}},
+  note         = {Version 4.x}
+}
+
+% ---------- 端到端视觉语言模型 ----------
+
+@inproceedings{lee2023pix2struct,
+  author    = {Lee, Kenton and Joshi, Mandar and Turc, Iulia and Hu, Hexiang and Liu, Fangyu and Eisenschlos, Julian Martin and Khandelwal, Urvashi and Shaw, Peter and Chang, Ming-Wei and Toutanova, Kristina},
+  title     = {{Pix2Struct}: Screenshot Parsing as Pretraining for Visual Language Understanding},
+  booktitle = {Proceedings of the 40th International Conference on Machine Learning (ICML)},
+  year      = {2023},
+  eprint    = {2210.03347},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url       = {https://arxiv.org/abs/2210.03347}
+}
+
+@inproceedings{liu2023matcha,
+  author    = {Liu, Fangyu and Piccinno, Francesco and Krichene, Syrine and Pang, Chenxi and Lee, Kenton and Joshi, Mandar and Altun, Yasemin and Collier, Nigel and Eisenschlos, Julian Martin},
+  title     = {{MatCha}: Enhancing Visual Language Pretraining with Math Reasoning and Chart Derendering},
+  booktitle = {Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics (ACL)},
+  year      = {2023},
+  eprint    = {2212.09662},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url       = {https://arxiv.org/abs/2212.09662}
+}
+
+@inproceedings{liu2023deplot,
+  author    = {Liu, Fangyu and Eisenschlos, Julian Martin and Piccinno, Francesco and Krichene, Syrine and Pang, Chenxi and Lee, Kenton and Joshi, Mandar and Chen, Wenhu and Collier, Nigel and Altun, Yasemin},
+  title     = {{DePlot}: One-shot Visual Language Reasoning by Plot-to-Table Translation},
+  booktitle = {Findings of the Association for Computational Linguistics: ACL 2023},
+  year      = {2023},
+  eprint    = {2212.10505},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url       = {https://arxiv.org/abs/2212.10505}
+}
+
+@inproceedings{masry2023unichart,
+  author    = {Masry, Ahmed and Kavehzadeh, Parsa and Do, Xuan Long and Hoque, Enamul and Joty, Shafiq},
+  title     = {{UniChart}: A Universal Vision-language Pretrained Model for Chart Comprehension and Reasoning},
+  booktitle = {Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing (EMNLP)},
+  year      = {2023},
+  eprint    = {2305.14761},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url       = {https://arxiv.org/abs/2305.14761}
+}
+
+@article{han2023chartllama,
+  author  = {Han, Yucheng and Zhang, Chi and Chen, Xin and Yang, Xu and Wang, Zhibin and Yu, Gang and Fu, Bin and Zhang, Hanwang},
+  title   = {{ChartLlama}: A Multimodal {LLM} for Chart Understanding and Generation},
+  journal = {arXiv preprint arXiv:2311.16483},
+  year    = {2023},
+  url     = {https://arxiv.org/abs/2311.16483}
+}
+
+@article{masry2024chartgemma,
+  author  = {Masry, Ahmed and Thakkar, Megh and Bajaj, Aayush and Kartha, Aaryaman and Hoque, Enamul and Joty, Shafiq},
+  title   = {{ChartGemma}: Visual Instruction-tuning for Chart Reasoning in the Wild},
+  journal = {arXiv preprint arXiv:2407.04172},
+  year    = {2024},
+  url     = {https://arxiv.org/abs/2407.04172}
+}
+
+@article{xu2024chartmoe,
+  author  = {Xu, Zhengzhuo and Qu, Bowen and Qi, Yiyan and Du, Sinan and Xu, Chengjin and Yuan, Chun and Guo, Jian},
+  title   = {{ChartMoE}: Mixture of Diversely Aligned Expert Connector for Chart Understanding},
+  journal = {arXiv preprint arXiv:2409.03277},
+  year    = {2024},
+  url     = {https://arxiv.org/abs/2409.03277}
+}
+
+% ---------- 图表到代码 ----------
+
+@inproceedings{yang2025chartmimic,
+  author    = {Yang, Cheng and Shi, Chufan and Liu, Yaxin and Shui, Bo and Wang, Junjie and Jing, Mohan and Xu, Linran and Zhu, Xinyu and Li, Siheng and Zhang, Yuxiang and Liu, Gongye and Nie, Xiaomei and Cai, Deng and Yang, Yujiu},
+  title     = {{ChartMimic}: Evaluating {LMM}'s Cross-Modal Reasoning Capability via Chart-to-Code Generation},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2025},
+  eprint    = {2406.09961},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.SE},
+  url       = {https://arxiv.org/abs/2406.09961}
+}
+
+@inproceedings{wu2025plot2code,
+  author    = {Wu, Chengyue and Ge, Yixiao and Guo, Qiushan and Wang, Jiahao and Liang, Zhixuan and Lu, Zeyu and Shan, Ying and Luo, Ping},
+  title     = {{Plot2Code}: A Comprehensive Benchmark for Evaluating Multi-modal Large Language Models in Code Generation from Scientific Plots},
+  booktitle = {Findings of the North American Chapter of the Association for Computational Linguistics (NAACL)},
+  year      = {2025},
+  eprint    = {2405.07990},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url       = {https://arxiv.org/abs/2405.07990}
+}
+
+@inproceedings{zhao2025chartcoder,
+  author    = {Zhao, Xuanle and Luo, Xianzhen and Shi, Qi and Chen, Chi and Wang, Shuo and Liu, Zhiyuan and Sun, Maosong},
+  title     = {{ChartCoder}: Advancing Multimodal Large Language Model for Chart-to-Code Generation},
+  booktitle = {Proceedings of the 63rd Annual Meeting of the Association for Computational Linguistics (ACL)},
+  year      = {2025},
+  eprint    = {2501.06598},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.AI},
+  url       = {https://arxiv.org/abs/2501.06598}
+}
+
+% ---------- 文档解析 / 图表定位 ----------
+
+@inproceedings{clark2016pdffigures,
+  author    = {Clark, Christopher and Divvala, Santosh},
+  title     = {{PDFFigures 2.0}: Mining Figures from Research Papers},
+  booktitle = {Proceedings of the 16th ACM/IEEE-CS on Joint Conference on Digital Libraries (JCDL)},
+  year      = {2016},
+  doi       = {10.1145/2910896.2910904},
+  url       = {https://dl.acm.org/doi/10.1145/2910896.2910904}
+}
+
+@inproceedings{zhong2019publaynet,
+  author    = {Zhong, Xu and Tang, Jianbin and Jimeno Yepes, Antonio},
+  title     = {{PubLayNet}: Largest Dataset Ever for Document Layout Analysis},
+  booktitle = {Proceedings of the International Conference on Document Analysis and Recognition (ICDAR)},
+  year      = {2019},
+  eprint    = {1908.07836},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url       = {https://arxiv.org/abs/1908.07836}
+}
+
+@inproceedings{smock2022pubtables,
+  author    = {Smock, Brandon and Pesala, Rohith and Abraham, Robin},
+  title     = {{PubTables-1M}: Towards Comprehensive Table Extraction from Unstructured Documents},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  pages     = {4634--4642},
+  year      = {2022},
+  eprint    = {2110.00061},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  url       = {https://arxiv.org/abs/2110.00061}
+}
+
+@article{blecher2023nougat,
+  author  = {Blecher, Lukas and Cucurull, Guillem and Scialom, Thomas and Stojnic, Robert},
+  title   = {{Nougat}: Neural Optical Understanding for Academic Documents},
+  journal = {arXiv preprint arXiv:2308.13418},
+  year    = {2023},
+  url     = {https://arxiv.org/abs/2308.13418}
+}
+
+@misc{opendatalab2024mineru,
+  author       = {{OpenDataLab}},
+  title        = {{MinerU}: High-accuracy Document Parsing Engine for {LLM}/{RAG}/{Agent} Workflows},
+  year         = {2024},
+  howpublished = {\url{https://github.com/opendatalab/MinerU}}
+}
+
+% ---------- 2025--2026 新近工作 ----------
+
+@article{islam2026chartzero,
+  author  = {Islam, Md Touhidul and Mahmud, Yasir and Saha, Sujan Kumar and Tehranipoor, Mark and Farahmandi, Farimah},
+  title   = {{ChartZero}: Synthetic Priors Enable Zero Shot Chart Data Extraction},
+  journal = {arXiv preprint arXiv:2605.05820},
+  year    = {2026},
+  url     = {https://arxiv.org/abs/2605.05820}
+}
+
+@article{ma2026linepilot,
+  author  = {Ma, Fengbo and Akhtar, Rayan and Joshi, Aakash H. and Li, Xiaoting and Sun, Haijian and Xiang, Zhen and Chen, Xianyan and Zhao, Yiping},
+  title   = {{LinePilot} Digitizer: Line-Plot Recovery with Manual and Automatic Calibration},
+  journal = {arXiv preprint arXiv:2609.19377},
+  year    = {2026},
+  url     = {https://arxiv.org/abs/2609.19377}
+}
+
+% ---------- 可复现 / 规范 / 伦理 ----------
+
+@article{wilkinson2016fair,
+  author  = {Wilkinson, Mark D. and Dumontier, Michel and Aalbersberg, IJsbrand Jan and others},
+  title   = {The {FAIR} Guiding Principles for Scientific Data Management and Stewardship},
+  journal = {Scientific Data},
+  volume  = {3},
+  pages   = {160018},
+  year    = {2016},
+  doi     = {10.1038/sdata.2016.18}
+}
+
+@article{sandve2013ten,
+  author  = {Sandve, Geir Kjetil and Nekrutenko, Anton and Taylor, James and Hovig, Eivind},
+  title   = {Ten Simple Rules for Reproducible Computational Research},
+  journal = {PLoS Computational Biology},
+  volume  = {9},
+  number  = {10},
+  pages   = {e1003285},
+  year    = {2013},
+  doi     = {10.1371/journal.pcbi.1003285}
+}
+
+@misc{nature_image_integrity,
+  author       = {{Nature Portfolio}},
+  title        = {Image Integrity and Standards},
+  howpublished = {\url{https://www.nature.com/nature-portfolio/editorial-policies/image-integrity}},
+  year         = {2024}
+}
+
+@inproceedings{savva2011revision,
+  author    = {Savva, Manolis and Kong, Nicholas and Barger, Artem and Benes, Bernd and Agrawala, Maneesh},
+  title     = {{ReVision}: Automated Classification, Analysis and Redesign of Chart Images},
+  booktitle = {Proceedings of the 24th Annual ACM Symposium on User Interface Software and Technology (UIST)},
+  year      = {2011},
+  doi       = {10.1145/2047196.2047213}
+}

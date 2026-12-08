@@ -1,21 +1,37 @@
-# Python
-.venv/
+# ============================================================
+# 仓库根 = 作业根目录（代码在 chartrevive/，文献在 docs/）
+# 本文件是唯一的一份 ignore 规则，路径相对本文件所在目录。
+# ============================================================
+
+# ---------- Python ----------
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
 
-# App/runtime
-outputs/
+# ---------- 虚拟环境（762MB，切勿入库） ----------
+.venv/
+venv/
+
+# ---------- 运行时产物（可重新生成） ----------
+/chartrevive/outputs/
 *.log
 .streamlit/
 
-# Generated data (keep the folder convention, not the images)
-data/synthetic/
-data/synthetic_eval/
-data/real/*
-!data/real/README.md
+# ---------- 生成数据：保留目录约定，不入库 ----------
+/chartrevive/data/synthetic/
+/chartrevive/data/synthetic_eval/
+/chartrevive/data/verify_eval/
+/chartrevive/data/real_eval/
 
-# OS
+# 真实论文图受版权约束，只保留说明文件
+/chartrevive/data/real/*
+!/chartrevive/data/real/README.md
+
+# ---------- 迁移备份（确认无误后可删） ----------
+/.git-backup*/
+
+# ---------- OS ----------
 Thumbs.db
 desktop.ini
