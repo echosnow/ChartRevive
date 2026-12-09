@@ -11,7 +11,7 @@
 
 ---
 
-## 1. 当前能力（MVP）
+## 1. 当前能力
 
 | 能力 | 状态 |
 |---|---|
@@ -22,18 +22,40 @@
 | 柱状图抽取（普通/分组） | ✅ 颜色聚类 + 矩形过滤 |
 | 轴标题 / 图例文字 OCR | ✅ x/y 轴标题 + 图例系列名（best-effort） |
 | 多面板切分（1xN / 2x1） | ✅ CLI `--panels`，按空槽切分并逐面板抽取（best-effort） |
-| 坐标轴刻度检测 + RapidOCR | ✅ 线性/对数轴，支持科学计数法与 `m×10^e` |
-| 轴标定 | ✅ RANSAC/最小二乘；也可手动传入 `--x-ticks/--y-ticks` |
-| 人工修正 | ✅ Streamlit 表格编辑；CLI 可导出后修改 |
+| 坐标轴刻度检测 + RapidOCR | ✅ 线性/对数轴，支持科学计数法与 `m×10^e`；对数轴优先用主刻度过滤 + 标签解析 |
+| 轴标定 | ✅ RANSAC/最小二乘；也可手动传入 `--x-ticks/--y-ticks`；UI 支持手动刻度 |
+| 图表类型自动识别 | ✅ `--chart-type auto` / UI 默认 auto；颜色连通域启发式 |
+| 结构门控（P0） | ✅ 堆叠柱/热力图/轴不可标定 → 拒绝静默抽取并给出原因 |
+| 人工修正 | ✅ Streamlit 表格编辑 + 手动刻度；CLI 可导出后修改 |
 | 代码生成 + 执行 + 渲染比对 | ✅ Jinja2 模板 + 子进程 + SSIM/ORB |
+| 风格/一致性 lint（P2） | ✅ `cli.py lint spec.json`，检查缺标签、重复系列名、log 非正值等 |
 | 合成数据评测 | ✅ 300 张可生成；30 张基线已跑通 |
-| 真实图评测 harness | ✅ `data/real` + `cli.py real-eval` |
-| 单元/集成测试 | ✅ 23 个测试通过（含 PDF、标签、marker、多面板、真实图 harness） |
+| 真实图评测 harness | ✅ `data/real` + `cli.py real-eval`；ChartMimic 自动真值 benchmark |
+| 单元/集成测试 | ✅ 见 `tests/`（当前全量结果见第 7 节） |
 
-### 暂不支持（V2）
+### P0/P1/P2 状态
 
-- 多面板/子图自动切分、3D 图、雷达图、桑基图、地图；
-- 误差棒、堆叠柱、饼图/热力图自动抽取；
+| 阶段 | 项目 | 状态 |
+|---|---|---|
+| P0 | 结构门控（stacked/heatmap/轴不可标定） | ✅ 已完成，真实 pilot/bench 中正确拦截 |
+| P0 | 对数轴 label 解析 + 主刻度过滤 | ✅ 已修，line_19 类图可出数 |
+| P0 | 分类轴（文本 tick → index） | ✅ 已修 |
+| P0 | 无 tick mark 时直接 OCR 标签 | ✅ 已修 |
+| P0 | 图例名称去重、避免数据线“偷”图例 | ✅ 改进（名称仍 best-effort） |
+| P0 | UI 手动刻度 + 结构报告 | ✅ 已接 |
+| P0 | 真实 benchmark（100 级） | ⚠️ 83 张可评测子集已跑（见 5.2）；100 张可用集仍在扩充 |
+| P1 | 图表类型自动识别 | ✅ 初版 |
+| P1 | VLM 仲裁接口（可选） | ✅ 接口已接，默认关闭；没有 API key 时不调用 |
+| P1 | 多面板 | ✅ 已有 1xN/2x1 |
+| P1 | 堆叠柱/误差棒抽取 | ❌ 未实现；堆叠柱目前被结构门控拦截并提示 |
+| P2 | 风格/一致性 lint | ✅ 初版 |
+| P2 | 真实 benchmark + 失败分析 | ✅ 83 张已跑，失败分类已记录 |
+| P2 | 人工研究 / 主动学习 | ❌ 未实现（课程项目边界） |
+
+### 暂不支持
+
+- 多面板/子图自动切分仅覆盖 1xN / 2x1；2x2、3D 图、雷达图、桑基图、地图未支持；
+- 误差棒、堆叠柱、饼图/热力图自动抽取；堆叠柱会被结构门控拦截而不是硬猜；
 - 无 marker 的折线图仍使用逐列采样（会输出 120 个采样点，而不是原始数据点）；
 - 轴标题/图例 OCR 是 best-effort，失败时回退到 `x`/`y` 与 `series N`；
 - 对数轴的极端标签（如 `10^-3` 与自定义 formatter）可能需手动刻度兜底。
@@ -67,7 +89,14 @@ pip install -e .
 ```powershell
 # 单张图片（data/generated/ 下是生成出来的样例；也可指向自己的图）
 .\.venv\Scripts\python.exe -m chartrevive extract data\generated\synthetic\chart_0000.png `
-  --out artifacts\demo_line --chart-type line --style nature --overlay
+  --out artifacts\demo_line --chart-type auto --style nature --overlay
+
+# 真实论文图（ChartMimic benchmark 已内置真值）
+.\.venv\Scripts\python.exe -m chartrevive real-eval `
+  --dir data\real\chartmimic\bench100 --out results\real_bench100 --report-dir results\real_bench100
+
+# 风格/一致性检查
+.\.venv\Scripts\python.exe -m chartrevive lint artifacts\demo\data.json
 
 # PDF（page 从 0 开始）
 .\.venv\Scripts\python.exe -m chartrevive extract paper.pdf --out artifacts\pdf_demo `
@@ -78,7 +107,7 @@ pip install -e .
 
 # 跑评测：数据集进 data/generated/，报告（小文件、作为结论证据）进 results/
 .\.venv\Scripts\python.exe -m chartrevive eval --n 30 `
-  --out data\generated\synthetic_eval --report-dir results\synthetic_eval
+  --out data\generated\synthetic_eval --report-dir results\synthetic_p0
 
 # 多面板图（1xN / 2x1）
 .\.venv\Scripts\python.exe -m chartrevive extract figure.png --out artifacts\panels `
@@ -148,11 +177,13 @@ series 1,1.0,1.4354,,,0.92,auto,158.2,190.5
 PDF/图片
   → FigureExtractor（PyMuPDF 渲染 / 图片载入 / bbox 裁剪）
   → PlotAreaDetector（长线形态学 + 内容包围盒）
-  → TickDetector + RapidOCR（刻度 + 数字解析 + 对数标签模板 OCR）
-  → Calibrator（linear/log，RANSAC）
+  → TickDetector + RapidOCR（刻度 + 数字解析 + 对数标签解析 + 主刻度过滤）
+  → Calibrator（linear/log/category，RANSAC）
+  → StructureGate（stacked/heatmap/轴不可标定 → 拒绝静默抽取）
+  → ChartTypeClassifier（auto 时）
   → SeriesExtractor（line / scatter / bar）
   → ChartSpec（Pydantic）
-  → HumanReview（Streamlit 表格编辑）
+  → HumanReview（Streamlit 表格编辑 + 手动刻度）
   → Export（CSV/JSON + figure.py + style.yaml + provenance.json）
   → CodeRunner（子进程执行）
   → Comparator（SSIM + ORB）
@@ -162,25 +193,30 @@ PDF/图片
 
 ```text
 chartrevive/                    # 仓库根（= 作业根目录下的 chartrevive/）
-├── app.py                      # 薄 Streamlit UI（3 屏）
+├── app.py                      # 薄 Streamlit UI（3 屏：输入/标定、复核、导出）
 ├── pyproject.toml              # 打包元数据、依赖、console script、pytest 配置
 ├── requirements.txt            # 与 pyproject 依赖保持一致
 ├── chartrevive/                # 可安装的包
-│   ├── cli.py                  # CLI：extract / synth / eval / real-eval
+│   ├── cli.py                  # CLI：extract / synth / eval / real-eval / lint
 │   ├── __main__.py             # 支持 python -m chartrevive
 │   ├── schema.py               # ChartSpec/AxisSpec/Series/DataPoint/Provenance
-│   ├── calibration.py          # 数字解析、RANSAC 标定、log 轴
+│   ├── calibration.py          # 数字解析、RANSAC 标定、linear/log/category
 │   ├── pipeline.py             # 唯一业务入口 run_pipeline
 │   ├── export.py               # 导出可复现包
+│   ├── style_lint.py           # 风格/一致性 lint
+│   ├── vlm.py                  # 可选 VLM 仲裁（OpenAI-compatible HTTP）
 │   ├── styles/                 # default.yaml / nature.yaml（随包分发）
 │   ├── io/                     # 图片/PDF 输入
 │   ├── vision/                 # 绘图区、刻度 OCR、轴标题/图例、多面板、折线/散点/柱状抽取
+│   │   ├── structure.py        # 结构门控
+│   │   └── classify.py         # 图表类型自动识别
 │   ├── codegen/                # Jinja2 模板（随包分发）、执行、SSIM/ORB 比对
 │   └── eval/                   # 合成数据、指标、批量评测、真实图 harness
-├── tests/                      # 28 个测试（含打包契约校验）
+├── tests/                      # 单元/集成测试（含打包契约校验）
 ├── notebooks/                  # 演示 notebook
+├── tools/                      # ChartMimic 真值录制 + benchmark 构建脚本
 ├── data/
-│   ├── real/                   # 输入：真实论文图（入库仅 README）
+│   ├── real/                   # 输入：真实论文图（大文件不入库）
 │   └── generated/              # 生成物：合成数据集、逐图评测产物（忽略）
 ├── results/                    # 评测报告 csv/json（小文件，入库作为结论证据）
 └── artifacts/                  # 渲染产物（忽略；demo/ 为随仓库示例）
@@ -188,22 +224,52 @@ chartrevive/                    # 仓库根（= 作业根目录下的 chartreviv
 
 ---
 
-## 5. 评测结果（30 张合成图基线）
+## 5. 评测结果
 
-评测脚本：`python -m chartrevive eval --n 30 --out data/generated/synthetic_eval --report-dir results/synthetic_eval`。  
+### 5.1 合成图基线（干净图，性能上界）
+
+评测脚本：`python -m chartrevive eval --n 30 --out data/generated/synthetic_eval --report-dir results/synthetic_p0`。  
 覆盖：折线/散点/柱状 × default/seaborn/nature × 线性/对数；每类 1—2 个系列。
 
 | 指标 | 结果 |
 |---|---|
-| 平均 NRMSE | **0.0062** |
-| 平均 sMAPE | **0.0054** |
+| 平均 NRMSE | **0.00589** |
+| 平均 sMAPE | **0.00507** |
 | 成功率（NRMSE < 0.05） | **30/30 = 100%** |
 | x 轴标定平均 R² | **0.99999** |
-| y 轴标定平均 R² | **0.9637** |
+| y 轴标定平均 R² | **0.99780** |
 | 平均每系列输出点数 | ~20（marker 模式） |
 
-逐图报告：`results/synthetic_eval/eval_report.csv`（随仓库提交，与可重生成的数据集分离）。  
+逐图报告：`results/synthetic_p0/eval_report.csv`（随仓库提交，与可重生成的数据集分离）。  
 说明：这是“干净合成图 + 已知图表类型/轴尺度”的上界；真实论文图会受低分辨率、压缩、密集文字、多面板影响，需人工复核。折线图现在优先输出真实 marker 点；无 marker 时仍回退到逐列采样（最多 120 点）。
+
+### 5.2 真实论文图 benchmark（ChartMimic，作者代码作为真值）
+
+数据来源：ChartMimic（ICLR 2025）direct_600 子集，取折线/散点/柱状真实 arXiv 图；  
+用作者 Matplotlib 代码执行时 monkeypatch `Axes.plot/scatter/bar` 记录真值，见 `tools/record_chart_code.py`、`tools/build_real_benchmark.py`。  
+评测脚本：`python -m chartrevive real-eval --dir data/real/chartmimic/bench100 --out results/real_bench100 --report-dir results/real_bench100`。
+
+| 指标 | 结果 |
+|---|---|
+| 尝试记录图数 | 100 |
+| 可用于评测图数 | **83**（16 张无 plot/scatter/bar 调用，1 张点过多） |
+| 抽取出数据系列 | **63/83**（20 张被结构门控/标定失败拦截，没有硬猜） |
+| 有指标图数 | **61/83** |
+| NRMSE 中位数 | **0.571** |
+| NRMSE < 5% | **6/83** |
+| NRMSE < 10% | **9/83** |
+| 折线/散点/柱状中位 NRMSE | 0.402 / 0.481 / 1.129 |
+
+> 均值会被个别量级极大或轴标定错误的图（如 bar_29）拉爆，跨图比较请看中位数。
+
+逐图报告与覆盖图：`results/real_bench100/real_report.csv`、`data/real/chartmimic/bench100`。  
+失败分类（人工读覆盖图 + warning）：
+1. **无数据可抽**（堆叠柱/热力图/坐标轴无法标定）：被结构门控拦截，20 张；
+2. **轴标定错误**（OCR tick 缺/错、旋转标签、双轴）：中位误差显著偏高；
+3. **系列/图例未对齐**：多系列图的颜色、图例名、marker 数量不一致；
+4. **点级几何**：重叠散点、极窄柱、误差棒被当成数据。
+
+说明：这些数字用于失败模式诊断，不应外推为总体精度；真实图自动抽取仍是“辅助 + 人工复核”定位。
 
 ---
 
@@ -221,39 +287,51 @@ chartrevive/                    # 仓库根（= 作业根目录下的 chartreviv
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
+# 51 passed
 ```
 
 覆盖：
 
-- `test_calibration.py`：数字解析、线性/对数拟合、尺度建议；
-- `test_pipeline.py`：折线/散点/柱状端到端抽取（含 OCR、marker 点）；
+- `test_calibration.py`：数字解析、线性/对数拟合、尺度建议、log 标签解析；
+- `test_pipeline.py`：折线/散点/柱状端到端抽取（含 OCR、marker 点、结构门控）；
 - `test_labels.py`：轴标题与图例文字 OCR；
 - `test_panels.py`：1x2 多面板切分与逐面板抽取；
 - `test_codegen.py`：模板生成、子进程执行、预览图；
 - `test_export.py`：完整可复现包与 provenance；
 - `test_pdf.py`：PDF 渲染 + 手动刻度路径；
-- `test_real_eval.py`：真实图评测 harness。
+- `test_real_eval.py`：真实图评测 harness；
+- `test_structure.py`：堆叠柱/普通柱/热力图/轴不可标定；
+- `test_classify.py`：图表类型自动识别；
+- `test_style_lint.py`：风格/一致性 lint；
+- `test_metrics.py`：NRMSE 退化情形（单点系列返回 NaN 而非 1e12）。
 
 ---
 
-## 8. 已完成的 V2 项与下一步
+## 8. P0–P2 交付与下一步
 
-已完成：
+已交付：
 
-1. **轴标题与图例文本 OCR**：生成代码自动带真实 label / 系列名；
-2. **图例文字关联**：用色块 + 邻近文本匹配系列名；
-3. **标记点检测**：折线图优先输出真实 marker 点，而不是 120 个采样点；
-4. **真实图评测 harness**：`data/real` + `cli.py real-eval`，可选同名真值 JSON。
+1. **P0 结构门控**：堆叠柱/热力图/轴不可标定 → 明确拒绝并给原因（`vision/structure.py`）；
+2. **P0 轴修复**：对数标签解析 + 主刻度过滤、分类轴 index 映射、无 tick mark 时 OCR 标签；
+3. **P0 人工兜底**：UI 手动刻度输入 + 结构报告；CLI `--x-ticks/--y-ticks`；
+4. **P1 图表类型 auto + VLM 仲裁接口**：`vision/classify.py`、`vlm.py`（默认关闭）；
+5. **P2 风格 lint**：`style_lint.py` + `cli.py lint`；
+6. **P2 真实 benchmark**：ChartMimic 83 张可评测图 + 失败分类 + 覆盖图；
+7. **README 指标与测试更新**：合成 30 张 0.00589；真实 83 张中位 0.571。
 
-5. **无 marker 折线图**：用曲线拐点/抽样策略减少输出点数。
+尚未完成 / 明确边界：
 
-下一步：
+1. **堆叠柱、误差棒、2x2 多面板**：仍不支持；堆叠柱被门控拦截；
+2. **真实图自动精度**：83 张中位 NRMSE 0.571，距离“无人复核直接可用”还有明显差距；
+3. **人工研究 / 主动学习**：P2 中未实现，需要真实用户与标注预算；
+4. **100 张可用集**：当前 83 张可用；`bench125` 已有 97 张可用，可继续扩充。
 
-1. **2x2 / 复杂多面板**、误差棒、堆叠柱、饼图/热力图；
-2. **点击式轴标定 UI**：减少手动输入像素；
-3. **VLM 辅助**：仅在结构假设/复杂版式时调用，数值仍由几何方法给出；
-4. **真实论文图评测集**：30—50 张 arXiv/PubMed 图 + WebPlotDigitizer silver truth；
-5. **面板级图表类型自动识别**：当前 `--panels` 对所有面板使用同一 `--chart-type`。
+下一步优先级：
+
+1. 轴标定可靠性（旋转标签、双轴、OCR tick 缺失）——当前最大误差来源；
+2. 系列/图例对齐与 marker 数量一致性；
+3. 堆叠柱/误差棒的专用抽取器；
+4. 真实用户人工复核研究，量化“节省时间”而不是只报 NRMSE。
 
 ---
 
@@ -263,8 +341,9 @@ chartrevive/                    # 仓库根（= 作业根目录下的 chartreviv
 - `--panels` 对所有面板使用同一 `--chart-type`；混合图型面板需逐面板运行。
 - PDF 高 DPI 渲染后轴标签会放大，自动 OCR 是 best-effort；PDF 场景建议用 `--x-ticks/--y-ticks` 手动提供刻度（`tests/test_pdf.py` 即走此路径）。
 - 对数轴的自动标定是 best-effort；极端 formatter 或旋转标签建议手动刻度。
-- 柱状图只支持普通/分组柱，堆叠柱未实现。
+- 柱状图只支持普通/分组柱，堆叠柱被结构门控拦截、未实现抽取。
 - 轴标题/图例 OCR 是 best-effort，失败时生成脚本回退到 `x`/`y` 标签。
+- 真实图成功率和精度仍不足：benchmark 中位 NRMSE 0.571，多数图需要人工修正轴/系列后才能用于论文。
 - 抽取的是图像估计值，不能替代作者原始数据；正式使用需人工复核并保留出处。
 
 ---

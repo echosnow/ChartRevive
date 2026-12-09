@@ -5,7 +5,24 @@ import pytest
 
 from chartrevive.eval.metrics import evaluate_truth
 from chartrevive.eval.synth import SynthConfig, generate_one
-from chartrevive.pipeline import PipelineOptions, run_pipeline
+from chartrevive.pipeline import PipelineOptions, _axis_from, run_pipeline
+from chartrevive.vision.ticks import TickCandidate
+
+
+def test_category_axis_from_text_ticks():
+    ticks = [
+        TickCandidate(pixel=100.0, value=None, text="Beijing"),
+        TickCandidate(pixel=200.0, value=None, text="Shanghai"),
+        TickCandidate(pixel=300.0, value=None, text="Shenzhen"),
+    ]
+    axis, _ = _axis_from(ticks, None, "auto", [], "x")
+    assert axis.calibrated
+    assert axis.scale == "category"
+    assert axis.categories == ["Beijing", "Shanghai", "Shenzhen"]
+    assert axis.pixel_to_value(200.0) == pytest.approx(1.0)
+
+    y_axis, _ = _axis_from(ticks, None, "auto", [], "y")
+    assert not y_axis.calibrated
 
 
 def test_line_pipeline(tmp_path: Path):

@@ -30,6 +30,11 @@ ax.set_xlabel({{ x_label | tojson }})
 ax.set_ylabel({{ y_label | tojson }})
 ax.set_xscale({{ x_scale | tojson }})
 ax.set_yscale({{ y_scale | tojson }})
+{% if x_categories %}
+categories = {{ x_categories | tojson }}
+ax.set_xticks(range(len(categories)))
+ax.set_xticklabels(categories)
+{% endif %}
 {% if title %}ax.set_title({{ title | tojson }}){% endif %}
 ax.grid({{ grid }}{% if grid %}, axis="y", linewidth=0.4, alpha=0.5{% endif %})
 for side in ("top", "right"):

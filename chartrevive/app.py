@@ -40,7 +40,7 @@ def _init_state() -> None:
         "page": 0,
         "result": None,
         "export_info": None,
-        "chart_type": "line",
+        "chart_type": "auto",
         "style": "default",
     }
     for key, value in defaults.items():
@@ -71,13 +71,33 @@ def _preview_image() -> tuple[object, int, int]:
     return image, w, h
 
 
-def _run_extraction(bbox, x_scale, y_scale) -> None:
+def _parse_ticks(text: str) -> list[tuple[float, float]] | None:
+    """Parse ``pixel:value, pixel:value`` manual tick calibration."""
+    if not text.strip():
+        return None
+    pairs: list[tuple[float, float]] = []
+    for chunk in text.replace(";", ",").split(","):
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        if ":" not in chunk:
+            raise ValueError(f"刻度格式应为 pixel:value，收到 {chunk!r}")
+        pixel, value = chunk.split(":", 1)
+        pairs.append((float(pixel.strip()), float(value.strip())))
+    if len(pairs) < 2:
+        raise ValueError("手动刻度至少需要两组 pixel:value")
+    return pairs
+
+
+def _run_extraction(bbox, x_scale, y_scale, x_manual=None, y_manual=None) -> None:
     options = PipelineOptions(
         chart_type=st.session_state.chart_type,
         page=st.session_state.page,
         bbox=bbox,
         x_scale=x_scale,
         y_scale=y_scale,
+        x_manual=x_manual,
+        y_manual=y_manual,
         style=st.session_state.style,
         dpi=DEFAULT_DPI,
     )
@@ -120,8 +140,8 @@ def main() -> None:
                 )
         st.session_state.chart_type = st.radio(
             "图表类型",
-            ["line", "scatter", "bar"],
-            index=["line", "scatter", "bar"].index(st.session_state.chart_type),
+            ["auto", "line", "scatter", "bar"],
+            index=["auto", "line", "scatter", "bar"].index(st.session_state.chart_type),
         )
         st.session_state.style = st.selectbox(
             "风格预设", list_styles(), index=list_styles().index(st.session_state.style)
@@ -146,14 +166,46 @@ def main() -> None:
             y1 = st.number_input("y1", 1, height, height)
             x_scale = st.selectbox("x 轴尺度", ["auto", "linear", "log"])
             y_scale = st.selectbox("y 轴尺度", ["auto", "linear", "log"])
+            st.caption("手动刻度（可选）：`像素:数值, 像素:数值`，用于自动标定失败时兜底")
+            x_manual_text = st.text_area(
+                "x 轴手动刻度", placeholder="111:0.01, 331:0.1, 552:1", height=70
+            )
+            y_manual_text = st.text_area(
+                "y 轴手动刻度", placeholder="44:80, 126:70, 207:60, 287:50, 369:40", height=70
+            )
             if st.button("运行抽取", type="primary"):
-                _run_extraction((x0, y0, x1, y1), x_scale, y_scale)
+                try:
+                    x_manual = _parse_ticks(x_manual_text)
+                    y_manual = _parse_ticks(y_manual_text)
+                except ValueError as exc:
+                    st.error(str(exc))
+                else:
+                    _run_extraction(
+                        (x0, y0, x1, y1), x_scale, y_scale, x_manual, y_manual
+                    )
         result = st.session_state.result
         if result is not None:
             st.subheader("抽取结果")
             if result.warnings:
                 for warning in result.warnings:
                     st.warning(warning)
+            structure = result.spec.structure if result.spec else {}
+            if structure:
+                family = structure.get("family", "unknown")
+                supported = structure.get("supported", True)
+                if not supported:
+                    st.error(
+                        f"结构门控：识别为 {family}，当前抽取器不适用于这类图形。"
+                        "请检查原图或等待后续版本。"
+                    )
+                with st.expander("结构检查与标定详情"):
+                    st.json(structure)
+                    for axis_name in ("x", "y"):
+                        axis = result.spec.axes[axis_name]
+                        st.write(
+                            f"{axis_name}: scale={axis.scale}, calibrated={axis.calibrated}, "
+                            f"residual={axis.fit_residual}"
+                        )
             st.image(
                 _to_rgb(overlay_result(result)),
                 caption="绿色：绘图区；红/蓝：轴；彩色点：抽取数据",

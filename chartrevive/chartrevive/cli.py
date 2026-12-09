@@ -12,6 +12,8 @@ from .eval.synth import generate_batch
 from .export import export_package
 from .io.image import save_image
 from .pipeline import PipelineOptions, overlay_result, run_panels, run_pipeline
+from .schema import ChartSpec
+from .style_lint import lint_spec
 
 
 def _parse_bbox(value: str | None) -> tuple[int, int, int, int] | None:
@@ -47,6 +49,7 @@ def _build_options(args: argparse.Namespace) -> PipelineOptions:
         use_ocr=not args.no_ocr,
         style=args.style,
         dpi=args.dpi,
+        vlm_arbitration=getattr(args, "vlm", False),
     )
 
 
@@ -118,6 +121,13 @@ def cmd_real_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_lint(args: argparse.Namespace) -> int:
+    spec = ChartSpec.model_validate_json(Path(args.spec).read_text(encoding="utf-8"))
+    issues = lint_spec(spec)
+    print(json.dumps(issues, ensure_ascii=False, indent=2))
+    return 1 if any(issue["level"] == "error" for issue in issues) else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="chartrevive",
@@ -128,7 +138,9 @@ def build_parser() -> argparse.ArgumentParser:
     extract = sub.add_parser("extract", help="extract one image/PDF figure")
     extract.add_argument("input", help="input PNG/JPG/PDF")
     extract.add_argument("--out", required=True, help="output directory")
-    extract.add_argument("--chart-type", choices=["line", "scatter", "bar"], default="line")
+    extract.add_argument(
+        "--chart-type", choices=["auto", "line", "scatter", "bar"], default="line"
+    )
     extract.add_argument("--page", type=int, default=0, help="PDF page index (0-based)")
     extract.add_argument("--bbox", default=None, help="crop box x0,y0,x1,y1 in page pixels")
     extract.add_argument("--x-scale", choices=["auto", "linear", "log"], default="auto")
@@ -142,6 +154,9 @@ def build_parser() -> argparse.ArgumentParser:
     extract.add_argument("--overlay", action="store_true", help="save overlay.png")
     extract.add_argument("--panels", action="store_true", help="split multi-panel figures")
     extract.add_argument("--max-panels", type=int, default=8)
+    extract.add_argument(
+        "--vlm", action="store_true", help="ask a configured VLM for a second opinion"
+    )
     extract.set_defaults(func=cmd_extract)
 
     synth = sub.add_parser("synth", help="generate synthetic charts with truth")
@@ -170,6 +185,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="where real_report.csv / real_summary.json go",
     )
     real_eval.set_defaults(func=cmd_real_eval)
+
+    lint = sub.add_parser("lint", help="style/consistency lint for a ChartSpec JSON")
+    lint.add_argument("spec", help="path to spec.json")
+    lint.set_defaults(func=cmd_lint)
     return parser
 
 

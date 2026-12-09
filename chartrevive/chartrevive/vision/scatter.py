@@ -89,7 +89,6 @@ def extract_scatter(
     colored = (
         (hsv[:, :, 1] > 60)
         & (hsv[:, :, 2] > 40)
-        & (hsv[:, :, 2] < 250)
     )
     if int(colored.sum()) < 120:
         return _blob_fallback(image, area, x_axis, y_axis)

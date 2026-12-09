@@ -29,7 +29,13 @@ def nrmse(y_true: np.ndarray, y_pred: np.ndarray) -> float:
         return float("nan")
     rmse = float(np.sqrt(np.mean((y_true - y_pred) ** 2)))
     span = float(np.max(y_true) - np.min(y_true))
-    return rmse / (span + 1e-12)
+    # A single-point or near-constant series has no meaningful range; dividing
+    # by 1e-12 turns a 1-unit error into 1e12 and destroys the aggregate mean.
+    # Such NRMSE is undefined rather than infinite.
+    scale = float(np.max(np.abs(y_true)))
+    if span <= max(1e-9, 1e-6 * scale):
+        return float("nan")
+    return rmse / span
 
 
 def smape(y_true: np.ndarray, y_pred: np.ndarray) -> float:
@@ -62,19 +68,35 @@ def compare_series(
     truth: Series,
     pred: Series,
     chart_type: str = "line",
+    normalizer: float | None = None,
 ) -> dict[str, float]:
     tx, ty = _xy(truth)
     px, py = _xy(pred)
     if chart_type == "line" and px.size >= 2:
         predicted = interp_series(tx, px, py)
-    elif chart_type == "scatter" and px.size >= 1:
+    elif chart_type in {"scatter", "bar"} and px.size >= 1 and tx.size >= 1:
         idx = np.argmin(np.abs(tx[:, None] - px[None, :]), axis=1)
         predicted = py[idx]
     else:
         n = min(ty.size, py.size)
+        if n < 2:
+            return {
+                "nrmse": float("nan"),
+                "smape": float("nan"),
+                "mae": float("nan"),
+                "n_truth": float(ty.size),
+                "n_pred": float(py.size),
+            }
         tx, ty, predicted = tx[:n], ty[:n], py[:n]
+    local_nrmse = nrmse(ty, predicted)
+    if math.isnan(local_nrmse) and normalizer is not None and normalizer > 1e-12:
+        # ChartMimic records each scatter()/bar() call as one series; a
+        # single-point truth series cannot be normalised by its own range.
+        # Normalise its absolute error by the global axis span instead.
+        rmse = float(np.sqrt(np.mean((ty - predicted) ** 2)))
+        local_nrmse = rmse / normalizer
     return {
-        "nrmse": nrmse(ty, predicted),
+        "nrmse": local_nrmse,
         "smape": smape(ty, predicted),
         "mae": mae(ty, predicted),
         "n_truth": float(ty.size),
@@ -141,6 +163,48 @@ def match_series(truth_series: list[Series], pred_series: list[Series]) -> list[
     return pairs
 
 
+def pooled_point_metrics(
+    truth_series: list[Series],
+    pred_series: list[Series],
+) -> dict[str, float]:
+    """Point-level metrics for scatter/bar charts.
+
+    ChartMimic records every ``scatter()`` call as a separate series, and many
+    of those calls contain a single point.  Per-series NRMSE then divides by a
+    zero range.  Pooling all points and normalising by the global axis range is
+    the meaningful comparison for point charts.
+    """
+    tx: list[float] = []
+    ty: list[float] = []
+    for series in truth_series:
+        for point in series.points:
+            tx.append(point.x)
+            ty.append(point.y)
+    px: list[float] = []
+    py: list[float] = []
+    for series in pred_series:
+        for point in series.points:
+            px.append(point.x)
+            py.append(point.y)
+    if not tx or not px:
+        return {"nrmse": float("nan"), "smape": float("nan"), "mae": float("nan")}
+
+    truth_x = np.asarray(tx, dtype=float)
+    truth_y = np.asarray(ty, dtype=float)
+    pred_x = np.asarray(px, dtype=float)
+    pred_y = np.asarray(py, dtype=float)
+    idx = np.argmin(np.abs(truth_x[:, None] - pred_x[None, :]), axis=1)
+    matched_y = pred_y[idx]
+    span = float(np.max(truth_y) - np.min(truth_y))
+    if span <= 1e-9:
+        return {"nrmse": float("nan"), "smape": smape(truth_y, matched_y), "mae": mae(truth_y, matched_y)}
+    return {
+        "nrmse": nrmse(truth_y, matched_y),
+        "smape": smape(truth_y, matched_y),
+        "mae": mae(truth_y, matched_y),
+    }
+
+
 def evaluate_truth(truth: dict, spec: ChartSpec) -> dict[str, float]:
     """Evaluate an extracted ChartSpec against a synthetic truth record."""
     truth_series = []
@@ -157,18 +221,30 @@ def evaluate_truth(truth: dict, spec: ChartSpec) -> dict[str, float]:
         )
     pairs = match_series(truth_series, spec.series)
     chart_type = truth.get("chart_type", spec.chart_type)
-    records = [compare_series(t, p, chart_type=chart_type) for t, p in pairs]
-    if not records:
-        return {"nrmse": float("nan"), "smape": float("nan"), "mae": float("nan")}
-    return {
-        "nrmse": float(np.nanmean([r["nrmse"] for r in records])),
-        "smape": float(np.nanmean([r["smape"] for r in records])),
-        "mae": float(np.nanmean([r["mae"] for r in records])),
+    base = {
         "series_matched": float(len(pairs)),
         "series_truth": float(len(truth_series)),
         "series_pred": float(len(spec.series)),
         "x_r2": float(axis_r2(spec.axes["x"]) or float("nan")),
         "y_r2": float(axis_r2(spec.axes["y"]) or float("nan")),
+    }
+    all_y = [
+        point.y for series in truth_series for point in series.points
+    ]
+    global_span = (
+        float(np.max(all_y) - np.min(all_y)) if len(all_y) >= 2 else None
+    )
+    records = [
+        compare_series(t, p, chart_type=chart_type, normalizer=global_span)
+        for t, p in pairs
+    ]
+    if not records:
+        return {**base, "nrmse": float("nan"), "smape": float("nan"), "mae": float("nan")}
+    return {
+        **base,
+        "nrmse": float(np.nanmean([r["nrmse"] for r in records])),
+        "smape": float(np.nanmean([r["smape"] for r in records])),
+        "mae": float(np.nanmean([r["mae"] for r in records])),
     }
 
 

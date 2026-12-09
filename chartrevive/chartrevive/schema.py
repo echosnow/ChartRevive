@@ -45,6 +45,7 @@ class AxisSpec(BaseModel):
     label: str = ""
     unit: str = ""
     scale: Literal["linear", "log", "category", "time"] = "linear"
+    categories: list[str] = Field(default_factory=list)
     ticks: list[tuple[float, float]] = Field(default_factory=list)
     fit_residual: float | None = None
     a: float = 0.0
@@ -102,6 +103,7 @@ class ChartSpec(BaseModel):
     series: list[Series] = Field(default_factory=list)
     legend: dict[str, str] = Field(default_factory=dict)
     source: SourceInfo = Field(default_factory=SourceInfo)
+    structure: dict[str, Any] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
     style: dict[str, Any] = Field(default_factory=dict)
 

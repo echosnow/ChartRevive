@@ -19,7 +19,7 @@ import matplotlib
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from chartrevive.calibration import parse_number
+from chartrevive.calibration import parse_log_label, parse_number
 from chartrevive.vision.plot_area import PlotArea, to_gray
 
 # RapidOCR occasionally logs non-GBK characters on Windows; make the streams
@@ -189,8 +189,32 @@ def _template_read_label(label_img: np.ndarray) -> tuple[float | None, str, floa
 def _looks_like_log_text(text: str) -> bool:
     t = text.replace("×", "x").replace("X", "x").replace("*", "x").replace(" ", "")
     return bool(
-        re.search(r"(?:x10|\^\s*[-+]?\d|10\s*[⁻⁰¹²³⁴⁵⁶⁷⁸⁹])", t)
+        re.search(
+            r"(?:x10|\^\s*[-+]?\d|10\s*[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]|^10[-+]\d+$|^10['’′]$)",
+            t,
+        )
     )
+
+
+def _labels_consistent(candidates: list[TickCandidate]) -> bool:
+    """Reject label candidates whose pixel/value mapping is not locally linear.
+
+    OCR can turn ``10^1`` into ``101`` or merge superscripts; such candidates
+    produce wild axis fits, so let the tick-mark path retry with tighter crops.
+    """
+    ordered = sorted(
+        ((tick.pixel, float(tick.value)) for tick in candidates if tick.value is not None),
+        key=lambda pair: pair[0],
+    )
+    if len(ordered) < 3:
+        return True
+    pixels = np.array([pair[0] for pair in ordered], dtype=float)
+    values = np.array([pair[1] for pair in ordered], dtype=float)
+    span = float(np.ptp(values))
+    if span <= 0:
+        return False
+    fitted = np.polyval(np.polyfit(pixels, values, 1), pixels)
+    return float(np.sqrt(np.mean((values - fitted) ** 2))) / span < 0.08
 
 
 def _log_label_value(label_img: np.ndarray, text: str) -> tuple[float | None, float]:
@@ -298,6 +322,51 @@ def _group_indices(indices: np.ndarray, gap: int = 1) -> list[list[int]]:
     return groups
 
 
+def detect_major_tick_marks(
+    image: np.ndarray,
+    area: PlotArea,
+    axis: str,
+    marks: list[int] | None = None,
+) -> list[int]:
+    """Return long (major) tick marks, dropping minor ticks when present.
+
+    Major and minor ticks usually differ in stroke length.  A short profile
+    immediately outside the axis spine is measured for every candidate; marks
+    substantially shorter than the longest are treated as minor.  If all
+    candidates have the same length the list is returned unchanged.
+    """
+    marks = list(marks) if marks is not None else detect_tick_marks(image, area, axis)
+    if len(marks) < 3:
+        return marks
+    gray = to_gray(image)
+    _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    lengths: dict[int, int] = {}
+    for mark in marks:
+        if axis == "x":
+            y0 = area.bottom + 2
+            y1 = min(gray.shape[0], area.bottom + 18)
+            x = int(mark)
+            strip = binary[y0:y1, max(0, x - 1) : x + 2]
+        else:
+            x0 = max(0, area.left - 18)
+            x1 = max(0, area.left - 2)
+            y = int(mark)
+            strip = binary[max(0, y - 1) : y + 2, x0:x1]
+        row_has = strip.any(axis=1) if axis == "x" else strip.any(axis=0)
+        run = 0
+        for flag in row_has:
+            if flag:
+                run += 1
+            elif run:
+                break
+        lengths[int(mark)] = run
+    max_len = max(lengths.values(), default=0)
+    if max_len < 3:
+        return marks
+    major = [mark for mark in marks if lengths.get(int(mark), 0) >= max_len]
+    return major if len(major) >= 2 else marks
+
+
 def detect_tick_marks(
     image: np.ndarray,
     area: PlotArea,
@@ -403,7 +472,7 @@ def _norm_ocr_text(text: str) -> str:
 
 
 def _merge_x_label(
-    items: list[OcrItem], center: float
+    items: list[OcrItem], center: float, log_axis: bool = False
 ) -> tuple[float | None, str, float]:
     """Reconstruct a decimal x label from OCR fragments such as "2", ".", "5"."""
     near: list[OcrItem] = []
@@ -420,7 +489,9 @@ def _merge_x_label(
     singles: list[tuple[OcrItem, str, float]] = []
     for item in near:
         text = _norm_ocr_text(item.text)
-        value = parse_number(text)
+        value = parse_log_label(text) if log_axis else None
+        if value is None:
+            value = parse_number(text)
         if value is not None:
             singles.append((item, text, value))
 
@@ -433,7 +504,9 @@ def _merge_x_label(
             if right:
                 text = text + _norm_ocr_text(right[0].text)
         text = re.sub(r"\.{2,}", ".", text)
-        value = parse_number(text)
+        value = parse_log_label(text) if log_axis else None
+        if value is None:
+            value = parse_number(text)
         if value is not None:
             return value, text, item.score
 
@@ -447,8 +520,164 @@ def _merge_x_label(
 
     merged = "".join(_norm_ocr_text(it.text) for it in near)
     merged = re.sub(r"\.{2,}", ".", merged)
-    value = parse_number(merged)
+    value = parse_log_label(merged) if log_axis else None
+    if value is None:
+        value = parse_number(merged)
     return value, merged, max((it.score for it in near), default=0.0)
+
+
+def _label_clusters(
+    binary: np.ndarray, axis: str, gap: int
+) -> list[tuple[int, int, int, int]]:
+    """Group ink components into label-sized clusters (no tick marks needed)."""
+    n, _, stats, _ = cv2.connectedComponentsWithStats(binary, 8)
+    boxes: list[tuple[int, int, int, int]] = []
+    for i in range(1, n):
+        x, y, w, h, area = stats[i]
+        if area < 5 or h < 3 or w < 1:
+            continue
+        boxes.append((int(x), int(y), int(x + w), int(y + h)))
+    if not boxes:
+        return []
+    boxes.sort(key=lambda box: box[0] if axis == "x" else box[1])
+    clusters: list[tuple[int, int, int, int]] = []
+    for box in boxes:
+        if not clusters:
+            clusters.append(box)
+            continue
+        last = clusters[-1]
+        if axis == "x":
+            near = box[0] - last[2] <= gap
+        else:
+            near = box[1] - last[3] <= gap
+        if near:
+            clusters[-1] = (
+                min(last[0], box[0]),
+                min(last[1], box[1]),
+                max(last[2], box[2]),
+                max(last[3], box[3]),
+            )
+        else:
+            clusters.append(box)
+    return clusters
+
+
+def _ocr_label_ticks(
+    image: np.ndarray, area: PlotArea, axis: str
+) -> list[TickCandidate]:
+    """Read tick labels directly from text clusters when tick marks are absent.
+
+    Many journal figures omit visible tick marks (seaborn despine, custom
+    styles).  The label text still sits on a regular grid, so its bounding-box
+    centre is a usable tick position.
+    """
+    gray = to_gray(image)
+    h, w = gray.shape[:2]
+    if axis == "y":
+        # Whole-strip OCR is more reliable than per-cluster OCR for numbers:
+        # it keeps all digits of a label together and ignores the rotated axis
+        # title (non-numeric text).
+        x0, x1 = max(0, area.left - 100), max(0, area.left - 2)
+        y0, y1 = max(0, area.top - 8), min(h, area.bottom)
+        if x1 - x0 >= 8 and y1 - y0 >= 8:
+            items = ocr_items(image[y0:y1, x0:x1], upscale=2.0)
+            numeric: list[TickCandidate] = []
+            for item in items:
+                value = parse_number(item.text)
+                if value is None:
+                    continue
+                bw = item.bbox[2] - item.bbox[0]
+                bh = item.bbox[3] - item.bbox[1]
+                if bw <= 0 or bh <= 0:
+                    continue
+                if bw / bh < 0.5 and bh > 32:
+                    continue  # rotated axis title
+                cy = y0 + (item.bbox[1] + item.bbox[3]) / 2.0
+                if not (area.top - 6 <= cy <= area.bottom + 4):
+                    continue
+                numeric.append(
+                    TickCandidate(
+                        pixel=float(cy),
+                        value=value,
+                        text=item.text,
+                        confidence=float(item.score),
+                    )
+                )
+            numeric.sort(key=lambda candidate: candidate.pixel)
+            deduped: list[TickCandidate] = []
+            for candidate in numeric:
+                if any(abs(candidate.pixel - other.pixel) < 5 for other in deduped):
+                    continue
+                deduped.append(candidate)
+            if len(deduped) >= 2:
+                return deduped
+        x0, x1 = max(0, area.left - 60), max(0, area.left - 2)
+    else:
+        x0, x1 = area.left, area.right
+        y0, y1 = min(h, area.bottom + 1), min(h, area.bottom + 80)
+    if x1 - x0 < 8 or y1 - y0 < 8:
+        return []
+    crop = image[y0:y1, x0:x1]
+    sub_gray = gray[y0:y1, x0:x1]
+    _, binary = cv2.threshold(
+        sub_gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU
+    )
+    median_h = 12
+    n, _, stats, _ = cv2.connectedComponentsWithStats(binary, 8)
+    heights = [stats[i][3] for i in range(1, n) if stats[i][4] >= 5 and stats[i][3] >= 3]
+    if heights:
+        median_h = int(np.median(heights))
+    gap = max(10, int(0.9 * median_h)) if axis == "x" else max(6, int(0.7 * median_h))
+    clusters = _label_clusters(binary, axis, gap)
+    candidates: list[TickCandidate] = []
+    for bx0, by0, bx1, by1 in clusters:
+        bw, bh = bx1 - bx0, by1 - by0
+        if bw < 3 or bh < 3:
+            continue
+        if axis == "x" and (bh > 0.9 * (y1 - y0) or bw > 0.45 * (x1 - x0)):
+            continue
+        if axis == "y" and bh > 0 and bw / bh < 0.5 and bh > 32:
+            continue
+        pad = 4
+        label_crop = crop[
+            max(0, by0 - pad) : min(crop.shape[0], by1 + pad),
+            max(0, bx0 - pad) : min(crop.shape[1], bx1 + pad),
+        ]
+        if label_crop.size == 0:
+            continue
+        items = ocr_items(label_crop, upscale=2.5)
+        if axis == "x" and bh > 1.6 * bw and bh > 18:
+            # Rotated x labels (common for long category names): OCR upright.
+            for rotation in (cv2.ROTATE_90_CLOCKWISE, cv2.ROTATE_90_COUNTERCLOCKWISE):
+                rotated = cv2.rotate(label_crop, rotation)
+                rotated_items = ocr_items(rotated, upscale=2.5)
+                if rotated_items and (
+                    not items
+                    or max(item.score for item in rotated_items)
+                    > max(item.score for item in items)
+                ):
+                    items = rotated_items
+        if not items:
+            continue
+        text = max(items, key=lambda item: (item.score, len(item.text))).text
+        if not text:
+            continue
+        value = parse_number(text)
+        score = max(item.score for item in items)
+        center_x = x0 + (bx0 + bx1) / 2.0
+        center_y = y0 + (by0 + by1) / 2.0
+        pixel = center_x if axis == "x" else center_y
+        candidates.append(
+            TickCandidate(
+                pixel=float(pixel),
+                value=value,
+                text=text,
+                confidence=float(score),
+                bbox=(x0 + bx0, y0 + by0, x0 + bx1, y0 + by1),
+            )
+        )
+    candidates.sort(key=lambda candidate: candidate.pixel)
+    return candidates
 
 
 def auto_ticks(
@@ -459,10 +688,29 @@ def auto_ticks(
 ) -> list[TickCandidate]:
     """Detect major ticks and (optionally) attach values from OCR labels."""
     marks = detect_tick_marks(image, area, axis)
-    if not marks:
-        return []
     if not use_ocr:
         return [TickCandidate(pixel=float(m), value=None) for m in marks]
+
+    all_labels = _ocr_label_ticks(image, area, axis)
+    log_axis = sum(1 for candidate in all_labels if _looks_like_log_text(candidate.text)) >= 2
+    labels = [
+        candidate for candidate in all_labels if not _looks_like_log_text(candidate.text)
+    ]
+    valid_labels = [candidate for candidate in labels if candidate.value is not None]
+    unique_values = {round(float(candidate.value), 9) for candidate in valid_labels}
+    if (
+        len(valid_labels) >= 2
+        and len(unique_values) >= 2
+        and (axis == "y" or not marks)
+        and _labels_consistent(valid_labels)
+    ):
+        return valid_labels
+    if axis == "x" and len(labels) >= 2:
+        text_labels = [candidate for candidate in labels if candidate.value is None]
+        if len(text_labels) >= 2:
+            return labels
+    if not marks:
+        return labels
 
     gray = to_gray(image)
     h, w = gray.shape[:2]
@@ -530,8 +778,9 @@ def auto_ticks(
         if deduped:
             return deduped
 
+    major_marks = detect_major_tick_marks(image, area, axis, marks)
     candidates: list[TickCandidate] = []
-    for mark in marks:
+    for mark in (major_marks if axis == "x" else marks):
         p = int(round(mark))
         if axis == "x":
             y0 = min(h, area.bottom + 10)
@@ -550,9 +799,11 @@ def auto_ticks(
 
         items = ocr_items(crop, upscale=3.0 if axis == "x" else 2.0)
         if axis == "x":
-            value, text, confidence = _merge_x_label(items, center)
+            value, text, confidence = _merge_x_label(items, center, log_axis=log_axis)
             if value is None:
                 value, text, confidence = _template_read_label(crop)
+            if value is None and log_axis:
+                value = parse_log_label(text)
             candidates.append(
                 TickCandidate(
                     pixel=float(mark),
@@ -590,6 +841,28 @@ def auto_ticks(
                 bbox=best[1].bbox if best else (0, 0, 0, 0),
             )
         )
+    # When tick marks are present but the label-strip pass failed (common on
+    # log axes with minor ticks), infer a log axis from per-mark OCR text and
+    # re-parse damaged labels such as "10-2" or "100".
+    if axis == "x" and not log_axis:
+        log_texts = [
+            candidate
+            for candidate in candidates
+            if candidate.text and _looks_like_log_text(candidate.text)
+        ]
+        if len(log_texts) >= 2:
+            for candidate in candidates:
+                if not candidate.text:
+                    continue
+                value = parse_log_label(candidate.text)
+                if value is not None:
+                    candidate.value = value
+
+    numeric = [candidate for candidate in candidates if candidate.value is not None]
+    if len(numeric) >= 2:
+        return candidates
+    if len(valid_labels) >= 2:
+        return valid_labels
     return candidates
 
 

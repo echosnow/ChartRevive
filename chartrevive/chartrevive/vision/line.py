@@ -154,7 +154,6 @@ def extract_lines(
     colored = (
         (hsv[:, :, 1] > 60)
         & (hsv[:, :, 2] > 40)
-        & (hsv[:, :, 2] < 250)
     )
     if int(colored.sum()) < 120:
         return _dark_line_fallback(image, area, x_axis, y_axis)
@@ -180,6 +179,10 @@ def extract_lines(
             if marker_span >= 0.5 * roi.shape[1]:
                 pts = marker_pts
                 marker_mode = True
+        if marker_mode and len(pts) < 5:
+            # Too few markers (e.g. one legend swatch + three data markers):
+            # fall back to dense column sampling instead of dropping the series.
+            marker_mode = False
         if not marker_mode:
             pts = _sample_columns(clean)
         if len(pts) < 5:

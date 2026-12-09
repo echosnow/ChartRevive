@@ -46,6 +46,14 @@ def parse_number(text: str | None) -> float | None:
     if m:
         return _finite(10.0 ** int(m.group(1).translate(_SUPERSCRIPT)))
 
+    # OCR frequently drops the caret on log-axis labels: "10-2", "10+1".
+    m = re.fullmatch(r"10\s*([-+])\s*(\d+)", s)
+    if m:
+        return _finite(10.0 ** int(m.group(1) + m.group(2)))
+    # Superscript zero is often read as an apostrophe: "10'".
+    if re.fullmatch(r"10\s*['’′]", s):
+        return 1.0
+
     # Percent: value is kept as the printed number (axis label carries the unit)
     s = s.replace("%", "")
 
@@ -68,6 +76,38 @@ def parse_number(text: str | None) -> float | None:
     if token in {"+", "-", ".", "+.", "-."}:
         return None
     return _finite(float(token))
+
+
+def parse_log_label(text: str | None) -> float | None:
+    """Parse a log-axis tick label, tolerating common OCR damage.
+
+    Examples: ``10^-2``, ``10-2`` (dropped caret), ``10¹``, ``10'``
+    (superscript zero read as an apostrophe) and ``100`` (OCR of ``10⁰``).
+    Only call this when the axis is already known to be logarithmic; ``100``
+    is a perfectly valid linear label too.
+    """
+    if text is None:
+        return None
+    s = str(text).strip().replace(" ", "").translate(_MINUS).translate(_MULT)
+    s = s.replace("×", "x").replace("X", "x").replace("*", "x")
+    if not s:
+        return None
+    if re.fullmatch(r"10['’′]", s):
+        return 1.0
+    m = re.fullmatch(r"10\s*\^\s*([-+]?\d+)", s)
+    if m:
+        return _finite(10.0 ** int(m.group(1)))
+    m = re.fullmatch(r"10([-+]\d+)", s)
+    if m:
+        return _finite(10.0 ** int(m.group(1)))
+    m = re.fullmatch(r"10([⁰¹²³⁴⁵⁶⁷⁸⁹]+)", s)
+    if m:
+        return _finite(10.0 ** int(m.group(1).translate(_SUPERSCRIPT)))
+    # "100" is OCR of "10⁰": 10 followed by a single exponent digit.
+    m = re.fullmatch(r"10([-+]?\d)", s)
+    if m:
+        return _finite(10.0 ** int(m.group(1)))
+    return None
 
 
 def _finite(value: float) -> float | None:

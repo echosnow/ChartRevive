@@ -13,10 +13,12 @@ from chartrevive.io.image import crop_box, load_image, sha256_file
 from chartrevive.io.pdf import render_page
 from chartrevive.schema import AxisSpec, ChartSpec, SourceInfo
 from chartrevive.vision.bar import extract_bars
+from chartrevive.vision.classify import classify_chart
 from chartrevive.vision.labels import associate_legend, extract_axis_labels
 from chartrevive.vision.line import extract_lines
 from chartrevive.vision.plot_area import PlotArea, detect_plot_area
 from chartrevive.vision.scatter import extract_scatter
+from chartrevive.vision.structure import analyze_structure
 from chartrevive.vision.ticks import (
     TickCandidate,
     auto_ticks,
@@ -40,6 +42,8 @@ class PipelineOptions:
     dpi: int = 300
     style: str = "default"
     extract_labels: bool = True
+    structure_gate: bool = True
+    vlm_arbitration: bool = False
 
 
 @dataclass
@@ -89,6 +93,38 @@ def _resolve_scale(requested: str, pairs: list[tuple[float, float]]) -> str:
     return suggest_scale(pairs)
 
 
+def _category_axis(
+    ticks: list[TickCandidate],
+    warnings: list[str],
+    name: str,
+) -> AxisSpec | None:
+    """Map labelled ticks to consecutive indices when numeric parsing fails.
+
+    Real categorical axes (e.g. bars labelled Beijing/Shanghai) have text-only
+    tick labels.  The plotted x coordinate is still ordered, so index mapping
+    is a faithful pixel -> category-position calibration and lets extraction
+    proceed instead of silently dropping the whole figure.
+    """
+    labelled = [
+        tick
+        for tick in ticks
+        if tick.text and tick.text.strip() and np.isfinite(tick.pixel)
+    ]
+    labelled.sort(key=lambda tick: tick.pixel)
+    if len(labelled) < 2:
+        return None
+    pairs = [(tick.pixel, float(index)) for index, tick in enumerate(labelled)]
+    axis = fit_axis(pairs, "linear")
+    if not axis.calibrated:
+        return None
+    axis.scale = "category"
+    axis.categories = [tick.text.strip() for tick in labelled]
+    warnings.append(
+        f"{name} axis: categorical ticks ({len(labelled)} labels), index calibration"
+    )
+    return axis
+
+
 def _axis_from(
     ticks: list[TickCandidate],
     manual: list[tuple[float, float]] | None,
@@ -102,15 +138,39 @@ def _axis_from(
 
     pairs = tick_positions_with_values(ticks)
     if len(pairs) < 2:
+        if name == "x":
+            category_axis = _category_axis(ticks, warnings, name)
+            if category_axis is not None:
+                return category_axis, ticks
         warnings.append(f"{name} axis: fewer than two tick values; calibrate manually")
         return AxisSpec(scale="linear"), ticks
 
     scale = _resolve_scale(requested_scale, pairs)
+    # Labels such as "2 × 10^0" are unambiguous evidence of a log axis, even
+    # when the numeric span is too narrow for spacing-based scale detection.
+    if requested_scale == "auto" and all(value > 0 for _, value in pairs):
+        if any(
+            tick.text
+            and ("×10" in tick.text.replace(" ", "") or "10^" in tick.text.replace(" ", ""))
+            for tick in ticks
+        ):
+            scale = "log"
     axis = fit_axis(pairs, scale)
     if not axis.calibrated:
         warnings.append(f"{name} axis: calibration failed")
-    elif axis.fit_residual is not None and axis.fit_residual > 0.02:
-        warnings.append(f"{name} axis: high tick fit residual ({axis.fit_residual:.3f})")
+    elif axis.fit_residual is not None:
+        values = [value for _, value in pairs if np.isfinite(value)]
+        if scale == "log" and all(value > 0 for value in values):
+            values = [float(np.log10(value)) for value in values]
+        span = max(values) - min(values) if values else 0.0
+        relative = axis.fit_residual / span if span > 1e-12 else 0.0
+        if relative > 0.15:
+            warnings.append(
+                f"{name} axis: high tick fit residual "
+                f"({axis.fit_residual:.3f}, {relative:.0%} of span)"
+            )
+        elif axis.fit_residual > 0.02:
+            warnings.append(f"{name} axis: high tick fit residual ({axis.fit_residual:.3f})")
     return axis, ticks
 
 
@@ -148,13 +208,59 @@ def _run_on_image(
         y_ticks, options.y_manual, options.y_scale, warnings, "y"
     )
 
+    chart_type = options.chart_type
+    classifier = None
+    if chart_type == "auto":
+        classifier = classify_chart(image, area)
+        chart_type = classifier.chart_type
+        warnings.append(
+            f"auto chart type: {chart_type} (confidence {classifier.confidence:.2f})"
+        )
+    if chart_type not in {"line", "scatter", "bar"}:
+        chart_type = "line"
+
     spec = ChartSpec(
-        chart_type=options.chart_type if options.chart_type in {"line", "scatter", "bar"} else "line",
+        chart_type=chart_type,
         source=source_info,
         style={"preset": options.style},
     )
     spec.axes["x"] = x_axis
     spec.axes["y"] = y_axis
+    if classifier is not None:
+        spec.structure = {"classifier": classifier.to_dict()}
+
+    if options.structure_gate:
+        structure = analyze_structure(
+            image, area, spec.chart_type, x_axis=x_axis, y_axis=y_axis
+        )
+        structure_dict = structure.to_dict()
+        if "classifier" in spec.structure:
+            structure_dict["classifier"] = spec.structure["classifier"]
+        if options.vlm_arbitration:
+            try:
+                from chartrevive.vlm import arbitrate_structure, available
+
+                if available():
+                    vlm = arbitrate_structure(image, area, structure_dict)
+                    if vlm:
+                        structure_dict["vlm"] = vlm
+            except Exception as exc:  # VLM is advisory, never fatal
+                warnings.append(f"VLM arbitration skipped: {exc}")
+        spec.structure = structure_dict
+        if not structure.supported:
+            warnings.append(
+                "structure gate: "
+                + ("; ".join(structure.reasons) or "unsupported chart structure")
+            )
+            spec.warnings = warnings
+            return PipelineResult(
+                spec=spec,
+                image=image,
+                area=area,
+                x_ticks=x_ticks,
+                y_ticks=y_ticks,
+                warnings=warnings,
+            )
 
     if not x_axis.calibrated or not y_axis.calibrated:
         warnings.append("axes are not fully calibrated; extraction skipped")

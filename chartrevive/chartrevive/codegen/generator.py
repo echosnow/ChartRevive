@@ -64,6 +64,7 @@ def render_code(spec: ChartSpec, style: dict | None = None) -> str:
         "y_label": spec.axes["y"].label or "y",
         "x_scale": spec.axes["x"].scale if spec.axes["x"].scale in {"linear", "log"} else "linear",
         "y_scale": spec.axes["y"].scale if spec.axes["y"].scale in {"linear", "log"} else "linear",
+        "x_categories": spec.axes["x"].categories,
         "title": spec.title,
         "grid": bool(style.get("grid", False)),
         "legend_frameon": bool(style.get("legend_frameon", False)),

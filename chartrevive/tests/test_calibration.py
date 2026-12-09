@@ -1,6 +1,30 @@
 import pytest
 
-from chartrevive.calibration import axis_r2, fit_axis, parse_number, suggest_scale
+from chartrevive.calibration import (
+    axis_r2,
+    fit_axis,
+    parse_log_label,
+    parse_number,
+    suggest_scale,
+)
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("10^-2", 0.01),
+        ("10-2", 0.01),
+        ("10-1", 0.1),
+        ("10^0", 1.0),
+        ("10'", 1.0),
+        ("10’", 1.0),
+        ("100", 1.0),
+        ("10³", 1000.0),
+        ("abc", None),
+    ],
+)
+def test_parse_log_label(text, expected):
+    assert parse_log_label(text) == expected
 
 
 @pytest.mark.parametrize(

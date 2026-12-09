@@ -116,6 +116,16 @@ def _line_positions(binary: np.ndarray, axis: str, min_ratio: float = 0.5) -> li
     return [int(round((a + b) / 2)) for a, b in _line_groups(binary, axis, min_ratio)]
 
 
+def _vertical_extent(binary: np.ndarray, group: tuple[int, int]) -> tuple[int, int] | None:
+    """Top/bottom of the ink inside a vertical line group (x-range)."""
+    x0, x1 = group
+    strip = binary[:, max(0, x0) : max(0, x1) + 1]
+    ys = np.where(strip.any(axis=1))[0]
+    if ys.size == 0:
+        return None
+    return int(ys.min()), int(ys.max())
+
+
 def _hough_lines(gray: np.ndarray) -> tuple[list[int], list[int]]:
     edges = cv2.Canny(gray, 50, 150, apertureSize=3)
     h, w = gray.shape[:2]
@@ -165,6 +175,16 @@ def detect_plot_area(image: np.ndarray) -> PlotArea:
         left = min(a for a, _ in v_groups)
         if len(v_groups) >= 2 and max(b for _, b in v_groups) > left + 30:
             right = max(b for _, b in v_groups)
+
+    # The top spine is often hidden; the y-axis line still starts at the top
+    # data limit.  Prefer that extent over bar-top edges when it is higher.
+    if v_groups:
+        left_group = min(v_groups, key=lambda group: group[0])
+        extent_v = _vertical_extent(binary, left_group)
+        if extent_v is not None:
+            spine_top, _ = extent_v
+            if top is None or spine_top < top - 5:
+                top = spine_top
 
     # Charts without top/right spines: recover the missing sides from the marks.
     extent = _content_extent(

@@ -185,6 +185,7 @@ def associate_legend(
         return series
 
     image_i16 = image.astype(np.int16)
+    used_names: set[str] = set()
     for item_series in series:
         color = _hex_to_bgr(item_series.color)
         if color is None:
@@ -194,10 +195,14 @@ def associate_legend(
         if int(mask.sum()) < 20:
             continue
         n, _, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
-        best: tuple[float, str] | None = None
+        candidates: list[tuple[float, str]] = []
         for i in range(1, n):
             x, y, w, h, area_px = stats[i]
+            # Only compact, rectangular swatches are legend keys.  Long thin
+            # components are data lines and must not steal a legend label.
             if area_px < 15 or w < 6 or h < 3 or h > 70 or w > 220:
+                continue
+            if w > 3.5 * max(1, h) or h > 3.5 * max(1, w):
                 continue
             swatch_right = x + w
             swatch_cy = y + h / 2.0
@@ -208,9 +213,14 @@ def associate_legend(
                 if abs((y0 + y1) / 2.0 - swatch_cy) > 22:
                     continue
                 distance = abs(x0 - swatch_right)
-                score = float(text_item.score) - distance / 1000.0
-                if best is None or score > best[0]:
-                    best = (score, _clean(text_item.text))
-        if best and len(best[1]) >= 2:
-            item_series.name = best[1]
+                candidates.append(
+                    (float(text_item.score) - distance / 1000.0, _clean(text_item.text))
+                )
+        candidates.sort(key=lambda pair: pair[0], reverse=True)
+        for _score, text in candidates:
+            if len(text) < 2 or text in used_names:
+                continue
+            item_series.name = text
+            used_names.add(text)
+            break
     return series

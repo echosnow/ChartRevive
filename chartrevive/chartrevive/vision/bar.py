@@ -35,7 +35,6 @@ def extract_bars(
     colored = (
         (hsv[:, :, 1] > 50)
         & (hsv[:, :, 2] > 40)
-        & (hsv[:, :, 2] < 250)
     )
     if int(colored.sum()) < 120:
         return BarResult(warnings=["no coloured bars found"])
