@@ -21,7 +21,7 @@
 | 散点图抽取 | ✅ 颜色聚类 + 连通域/分水岭拆分重叠点 |
 | 柱状图抽取（普通/分组） | ✅ 颜色聚类 + 矩形过滤 |
 | 轴标题 / 图例文字 OCR | ✅ x/y 轴标题 + 图例系列名（best-effort） |
-| 多面板切分（1xN / 2x1） | ✅ CLI `--panels`，按空槽切分并逐面板抽取（best-effort） |
+| 多面板切分（1xN / 2x1 / 规则 2x2） | ✅ CLI `--panels`，按空槽切分并逐面板抽取（best-effort） |
 | 坐标轴刻度检测 + RapidOCR | ✅ 线性/对数轴，支持科学计数法与 `m×10^e`；对数轴优先用主刻度过滤 + 标签解析 |
 | 轴标定 | ✅ RANSAC/最小二乘；也可手动传入 `--x-ticks/--y-ticks`；UI 支持手动刻度 |
 | 图表类型自动识别 | ✅ `--chart-type auto` / UI 默认 auto；颜色连通域启发式 |
@@ -43,18 +43,18 @@
 | P0 | 无 tick mark 时直接 OCR 标签 | ✅ 已修 |
 | P0 | 图例名称去重、避免数据线“偷”图例 | ✅ 改进（名称仍 best-effort） |
 | P0 | UI 手动刻度 + 结构报告 | ✅ 已接 |
-| P0 | 真实 benchmark（100 级） | ⚠️ 83 张可评测子集已跑（见 5.2）；100 张可用集仍在扩充 |
+| P0 | 真实 benchmark（100 级） | ✅ 100 张可评测集已跑（见 5.2） |
 | P1 | 图表类型自动识别 | ✅ 初版 |
 | P1 | VLM 仲裁接口（可选） | ✅ 接口已接，默认关闭；没有 API key 时不调用 |
-| P1 | 多面板 | ✅ 已有 1xN/2x1 |
+| P1 | 多面板 | ✅ 1xN/2x1；规则 2x2 已通过合成测试 |
 | P1 | 堆叠柱/误差棒抽取 | ❌ 未实现；堆叠柱目前被结构门控拦截并提示 |
 | P2 | 风格/一致性 lint | ✅ 初版 |
-| P2 | 真实 benchmark + 失败分析 | ✅ 83 张已跑，失败分类已记录 |
+| P2 | 真实 benchmark + 失败分析 | ✅ 100 张已跑，失败分类已记录 |
 | P2 | 人工研究 / 主动学习 | ❌ 未实现（课程项目边界） |
 
 ### 暂不支持
 
-- 多面板/子图自动切分仅覆盖 1xN / 2x1；2x2、3D 图、雷达图、桑基图、地图未支持；
+- 多面板/子图自动切分覆盖 1xN / 2x1 / 规则 2x2；复杂版式、3D 图、雷达图、桑基图、地图未支持；
 - 误差棒、堆叠柱、饼图/热力图自动抽取；堆叠柱会被结构门控拦截而不是硬猜；
 - 无 marker 的折线图仍使用逐列采样（会输出 120 个采样点，而不是原始数据点）；
 - 轴标题/图例 OCR 是 best-effort，失败时回退到 `x`/`y` 与 `series N`；
@@ -109,7 +109,7 @@ pip install -e .
 .\.venv\Scripts\python.exe -m chartrevive eval --n 30 `
   --out data\generated\synthetic_eval --report-dir results\synthetic_p0
 
-# 多面板图（1xN / 2x1）
+# 多面板图（1xN / 2x1 / 规则 2x2）
 .\.venv\Scripts\python.exe -m chartrevive extract figure.png --out artifacts\panels `
   --panels --chart-type line --style nature
 
@@ -247,22 +247,22 @@ chartrevive/                    # 仓库根（= 作业根目录下的 chartreviv
 
 数据来源：ChartMimic（ICLR 2025）direct_600 子集，取折线/散点/柱状真实 arXiv 图；  
 用作者 Matplotlib 代码执行时 monkeypatch `Axes.plot/scatter/bar` 记录真值，见 `tools/record_chart_code.py`、`tools/build_real_benchmark.py`。  
-评测脚本：`python -m chartrevive real-eval --dir data/real/chartmimic/bench100 --out results/real_bench100 --report-dir results/real_bench100`。
+评测脚本：`python -m chartrevive real-eval --dir data/real/chartmimic/bench100full --out results/real_bench100full --report-dir results/real_bench100full`。
 
 | 指标 | 结果 |
 |---|---|
-| 尝试记录图数 | 100 |
-| 可用于评测图数 | **83**（16 张无 plot/scatter/bar 调用，1 张点过多） |
-| 抽取出数据系列 | **63/83**（20 张被结构门控/标定失败拦截，没有硬猜） |
-| 有指标图数 | **61/83** |
-| NRMSE 中位数 | **0.571** |
-| NRMSE < 5% | **6/83** |
-| NRMSE < 10% | **9/83** |
-| 折线/散点/柱状中位 NRMSE | 0.402 / 0.481 / 1.129 |
+| 尝试记录图数 | 135 |
+| 可用于评测图数 | **100**（从 135 次尝试中筛出 103 张可用，取 100 张） |
+| 抽取出数据系列 | **74/100**（26 张被结构门控/标定失败拦截，没有硬猜） |
+| 有指标图数 | **72/100** |
+| NRMSE 中位数 | **0.523** |
+| NRMSE < 5% | **10/100** |
+| NRMSE < 10% | **13/100** |
+| 折线/散点/柱状中位 NRMSE | 0.282 / 0.481 / 1.001 |
 
 > 均值会被个别量级极大或轴标定错误的图（如 bar_29）拉爆，跨图比较请看中位数。
 
-逐图报告与覆盖图：`results/real_bench100/real_report.csv`、`data/real/chartmimic/bench100`。  
+逐图报告与覆盖图：`results/real_bench100full/real_report.csv`、`data/real/chartmimic/bench100full`。  
 失败分类（人工读覆盖图 + warning）：
 1. **无数据可抽**（堆叠柱/热力图/坐标轴无法标定）：被结构门控拦截，20 张；
 2. **轴标定错误**（OCR tick 缺/错、旋转标签、双轴）：中位误差显著偏高；
@@ -287,7 +287,7 @@ chartrevive/                    # 仓库根（= 作业根目录下的 chartreviv
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
-# 51 passed
+# 52 passed
 ```
 
 覆盖：
@@ -295,7 +295,7 @@ chartrevive/                    # 仓库根（= 作业根目录下的 chartreviv
 - `test_calibration.py`：数字解析、线性/对数拟合、尺度建议、log 标签解析；
 - `test_pipeline.py`：折线/散点/柱状端到端抽取（含 OCR、marker 点、结构门控）；
 - `test_labels.py`：轴标题与图例文字 OCR；
-- `test_panels.py`：1x2 多面板切分与逐面板抽取；
+- `test_panels.py`：1x2 与规则 2x2 多面板切分、逐面板抽取；
 - `test_codegen.py`：模板生成、子进程执行、预览图；
 - `test_export.py`：完整可复现包与 provenance；
 - `test_pdf.py`：PDF 渲染 + 手动刻度路径；
@@ -316,15 +316,15 @@ chartrevive/                    # 仓库根（= 作业根目录下的 chartreviv
 3. **P0 人工兜底**：UI 手动刻度输入 + 结构报告；CLI `--x-ticks/--y-ticks`；
 4. **P1 图表类型 auto + VLM 仲裁接口**：`vision/classify.py`、`vlm.py`（默认关闭）；
 5. **P2 风格 lint**：`style_lint.py` + `cli.py lint`；
-6. **P2 真实 benchmark**：ChartMimic 83 张可评测图 + 失败分类 + 覆盖图；
-7. **README 指标与测试更新**：合成 30 张 0.00589；真实 83 张中位 0.571。
+6. **P2 真实 benchmark**：ChartMimic 100 张可评测图 + 失败分类 + 覆盖图；
+7. **README 指标与测试更新**：合成 30 张 0.00589；真实 100 张中位 0.523。
 
 尚未完成 / 明确边界：
 
-1. **堆叠柱、误差棒、2x2 多面板**：仍不支持；堆叠柱被门控拦截；
-2. **真实图自动精度**：83 张中位 NRMSE 0.571，距离“无人复核直接可用”还有明显差距；
+1. **堆叠柱、误差棒**：仍不支持；堆叠柱被结构门控拦截；
+2. **真实图自动精度**：100 张中位 NRMSE 0.523，距离“无人复核直接可用”还有明显差距；
 3. **人工研究 / 主动学习**：P2 中未实现，需要真实用户与标注预算；
-4. **100 张可用集**：当前 83 张可用；`bench125` 已有 97 张可用，可继续扩充。
+4. **100 张可用集**：已完成（`bench100full`）；`bench135` 有 103 张可用，可继续扩充。
 
 下一步优先级：
 
@@ -337,13 +337,13 @@ chartrevive/                    # 仓库根（= 作业根目录下的 chartreviv
 
 ## 9. 已知限制
 
-- 自动轴检测对单面板、2D、标准坐标轴最稳；多面板只覆盖 1xN / 2x1 且有足够空槽的情况，2x2 与复杂版式仍需人工框选。
+- 自动轴检测对单面板、2D、标准坐标轴最稳；多面板覆盖 1xN/2x1 和规则 2x2，复杂版式仍需人工框选。
 - `--panels` 对所有面板使用同一 `--chart-type`；混合图型面板需逐面板运行。
 - PDF 高 DPI 渲染后轴标签会放大，自动 OCR 是 best-effort；PDF 场景建议用 `--x-ticks/--y-ticks` 手动提供刻度（`tests/test_pdf.py` 即走此路径）。
 - 对数轴的自动标定是 best-effort；极端 formatter 或旋转标签建议手动刻度。
 - 柱状图只支持普通/分组柱，堆叠柱被结构门控拦截、未实现抽取。
 - 轴标题/图例 OCR 是 best-effort，失败时生成脚本回退到 `x`/`y` 标签。
-- 真实图成功率和精度仍不足：benchmark 中位 NRMSE 0.571，多数图需要人工修正轴/系列后才能用于论文。
+- 真实图成功率和精度仍不足：benchmark 中位 NRMSE 0.523，多数图需要人工修正轴/系列后才能用于论文。
 - 抽取的是图像估计值，不能替代作者原始数据；正式使用需人工复核并保留出处。
 
 ---

@@ -1,0 +1,9 @@
+{
+  "n_figures": 100,
+  "n_with_metrics": 72,
+  "n_lt_05": 10,
+  "n_lt_10": 13,
+  "median_nrmse": 0.5229841129553565,
+  "mean_nrmse": 25641024.19270094,
+  "n_zero_series": 26
+}

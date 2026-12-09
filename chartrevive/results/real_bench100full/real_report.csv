@@ -1,0 +1,101 @@
+id,chart_type,series_pred,points_pred,warnings,series_matched,series_truth,x_r2,y_r2,nrmse,smape,mae
+bar_1,bar,2.0,12,,2.0,5.0,,0.9999957327401964,0.7036771797613166,1.0423432414190383,0.3871860378624947
+bar_13,bar,0.0,0,"x axis: categorical ticks (5 labels), index calibration | no bar rectangles found | no data series extracted",0.0,5.0,0.9777219013121964,0.9999975547805569,,,
+bar_14,bar,2.0,8,"x axis: categorical ticks (5 labels), index calibration | y axis: high tick fit residual (3.086)",2.0,6.0,0.9912565231338266,-0.3283649255282663,7.927124834919359,2.0,0.7919319795715624
+bar_15,bar,0.0,0,structure gate: stacked bars detected (multiple colour segments per column); stacked-bar extraction is not enabled yet,0.0,30.0,,1.0,,,
+bar_17,bar,4.0,11,y axis: high tick fit residual (0.029),4.0,5.0,,0.9999932527790116,1.551118999869554,1.251750439272597,41.37067548116118
+bar_18,bar,1.0,9,"x axis: categorical ticks (3 labels), index calibration | y axis: high tick fit residual (0.021)",1.0,5.0,0.999999844263638,0.9999966288943976,2.0398160638918506,0.7247749969433778,34.06247708785808
+bar_19,bar,0.0,0,x axis: fewer than two tick values; calibrate manually | y axis: fewer than two tick values; calibrate manually | structure gate: axes could not be calibrated automatically,0.0,16.0,,,,,
+bar_2,bar,0.0,0,x axis: high tick fit residual (0.293) | structure gate: stacked bars detected (multiple colour segments per column); stacked-bar extraction is not enabled yet,0.0,5.0,0.999369450419998,0.9999920947545308,,,
+bar_22,bar,2.0,4,x axis: high tick fit residual (18378110.070) | y axis: high tick fit residual (69.763),2.0,6.0,-0.0555607163683298,-7.812898575492236,1.5389022428785568,2.0,32.70292179241243
+bar_23,bar,4.0,24,"x axis: categorical ticks (5 labels), index calibration",4.0,4.0,0.99414995724666,0.9999930943122138,0.4411476917173029,0.1676797060946358,0.378219213571552
+bar_24,bar,2.0,8,"x axis: categorical ticks (4 labels), index calibration",1.0,1.0,0.9999886931631736,0.999995914765671,0.374627093797316,0.179906838395689,0.0836333257075623
+bar_25,bar,0.0,0,"x axis: categorical ticks (2 labels), index calibration | y axis: fewer than two tick values; calibrate manually | structure gate: axes could not be calibrated automatically",0.0,16.0,,,,,
+bar_26,bar,3.0,7,"x axis: categorical ticks (7 labels), index calibration | y axis: high tick fit residual (3.888)",3.0,4.0,0.8920039476045726,0.9999884816540932,0.5653833218386692,1.493317620889839,885.1834125035808
+bar_28,bar,0.0,0,x axis: high tick fit residual (652.618) | no coloured bars found | no data series extracted,0.0,3.0,-0.3266717624524085,0.999993642583654,,,
+bar_29,bar,3.0,18,"x axis: categorical ticks (7 labels), index calibration | y axis: high tick fit residual (7.591)",3.0,3.0,0.8822089809224912,-7.435910691364653e+17,1846153521.134932,1.1111105678296338,75291053.26088466
+bar_3,bar,3.0,32,"x axis: categorical ticks (11 labels), index calibration",3.0,32.0,0.9991750682166772,0.9999875166142516,11.707283127218892,1.975314031180753,0.9599972164319488
+bar_30,bar,0.0,0,x axis: fewer than two tick values; calibrate manually | y axis: high tick fit residual (0.099) | structure gate: axes could not be calibrated automatically,0.0,3.0,,0.9999916410315352,,,
+bar_33,bar,0.0,0,x axis: fewer than two tick values; calibrate manually | structure gate: axes could not be calibrated automatically,0.0,3.0,,,,,
+bar_34,bar,2.0,28,"x axis: categorical ticks (3 labels), index calibration | y axis: high tick fit residual (0.114)",2.0,3.0,0.951884274263906,0.9999837500932864,0.3674756083051878,0.7297091179618327,20.025960156854094
+bar_35,bar,3.0,10,"x axis: categorical ticks (2 labels), index calibration",3.0,10.0,,0.9999584709707192,2.366145138846812,0.9761277462060832,3.691186416601028
+bar_36,bar,2.0,4,,2.0,2.0,,0.9999950397317487,142.48815275364623,1.740565680387144,46.847790200494046
+bar_37,bar,4.0,18,"x axis: categorical ticks (3 labels), index calibration",4.0,7.0,0.9999500974131488,,1.1291517184141615,0.4727949657614518,1.8521929824561405
+bar_38,bar,2.0,12,"x axis: categorical ticks (6 labels), index calibration | y axis: high tick fit residual (0.068)",2.0,4.0,0.9999968147984464,0.9999942216961826,0.1182956152557541,0.1272927941740045,4.609659847305103
+bar_4,bar,2.0,13,"x axis: categorical ticks (12 labels), index calibration | y axis: high tick fit residual (0.076)",2.0,2.0,0.9858388434980562,0.9999889464931332,0.4572454251239575,1.1044910916768522,24.40598659356688
+bar_41,bar,0.0,0,x axis: high tick fit residual (9.129) | y axis: high tick fit residual (0.111) | structure gate: stacked bars detected (multiple colour segments per column); stacked-bar extraction is not enabled yet,0.0,10.0,-1.1428571428571428,0.9999941157606408,,,
+bar_42,bar,0.0,0,y axis: fewer than two tick values; calibrate manually | structure gate: axes could not be calibrated automatically,0.0,1.0,,,,,
+bar_43,bar,0.0,0,"x axis: categorical ticks (3 labels), index calibration | y axis: fewer than two tick values; calibrate manually | structure gate: axes could not be calibrated automatically",0.0,9.0,0.9999732230487252,,,,
+bar_44,bar,0.0,0,"x axis: categorical ticks (2 labels), index calibration | y axis: high tick fit residual (0.039) | structure gate: stacked bars detected (multiple colour segments per column); stacked-bar extraction is not enabled yet",0.0,2.0,,0.9999924405812104,,,
+bar_45,bar,0.0,0,x axis: high tick fit residual (0.566) | y axis: high tick fit residual (3.001) | no bar rectangles found | no data series extracted,0.0,4.0,0.9629979685469184,-0.6388633623971156,,,
+bar_48,bar,4.0,8,"x axis: categorical ticks (2 labels), index calibration | y axis: high tick fit residual (6.126)",4.0,16.0,,-0.104206487205761,1.0008556704980438,1.4733234940724618,0.3052609795019033
+line_1,line,4.0,250,y axis: high tick fit residual (0.047),4.0,4.0,,0.9999971895369272,0.0028034361312023,0.0040401131762717,0.1212220737590243
+line_11,line,4.0,250,x axis: high tick fit residual (0.598),3.0,3.0,0.9993298587314572,0.9999984229146488,1.033618886581003,0.0603408256367287,0.0406099575197946
+line_12,line,3.0,360,x axis: high tick fit residual (7.570),3.0,3.0,-402.8787997120078,0.9999978110948364,0.3948610391478904,0.2687661061308176,0.0096268199028349
+line_13,line,0.0,0,x axis: high tick fit residual (2.211) | no coloured line series found | no data series extracted,0.0,8.0,0.9980452630979822,,,,
+line_14,line,2.0,233,x axis: high tick fit residual (3.792),2.0,2.0,0.8542960272919049,0.9999772235508484,1.9111893247019556,0.9530286475667706,0.309017718953446
+line_15,line,3.0,220,x axis: high tick fit residual (3.784) | y axis: high tick fit residual (0.043),3.0,4.0,0.5334497543418218,0.999997237231074,0.1310819071110202,0.0359328825060114,1.9515243438474164
+line_17,line,1.0,6,x axis: high tick fit residual (2.027),1.0,1.0,-0.1428503971223855,,0.4176792173655981,0.6221977357286629,0.0112312092777666
+line_18,line,3.0,156,x axis: high tick fit residual (1859.698),3.0,4.0,-4.533560299449565,0.9999855140169992,0.1843684742288028,0.0871381899661746,0.0626793708391159
+line_2,line,5.0,255,x axis: high tick fit residual (4.032),3.0,3.0,0.9945233063739862,0.9999913231351248,0.0608204797035976,0.0445439754420319,0.0433239941080594
+line_20,line,3.0,164,x axis: high tick fit residual (4.646) | y axis: high tick fit residual (0.080),3.0,16.0,-0.9674624456735796,-11.82759464470636,,0.1227527590418307,0.0895428934791753
+line_21,line,0.0,0,"x axis: categorical ticks (2 labels), index calibration | no coloured line series found | no data series extracted",0.0,2.0,,,,,
+line_22,line,1.0,5,x axis: high tick fit residual (0.685),1.0,1.0,0.9988034075981276,0.9999748818704064,0.0533557967596129,0.003799358448639,0.0221303479666969
+line_23,line,0.0,0,x axis: fewer than two tick values; calibrate manually | y axis: fewer than two tick values; calibrate manually | structure gate: axes could not be calibrated automatically,0.0,1.0,,,,,
+line_26,line,0.0,0,x axis: high tick fit residual (2687.585) | no coloured line series found | no data series extracted,0.0,3.0,0.0741267510475264,0.9999914504338904,,,
+line_27,line,1.0,120,x axis: high tick fit residual (0.042) | y axis: high tick fit residual (13.582),1.0,3.0,0.999963670327499,0.2911881974666724,0.0138012541721323,0.0088405391247363,0.2419405078296579
+line_30,line,2.0,240,"x axis: categorical ticks (4 labels), index calibration",2.0,2.0,0.932286732461352,0.9999930823353028,0.7399642248858431,0.0412563471308051,0.0001713183994159
+line_32,line,0.0,0,x axis: fewer than two tick values; calibrate manually | y axis: fewer than two tick values; calibrate manually | structure gate: axes could not be calibrated automatically,0.0,2.0,,,,,
+line_33,line,4.0,136,x axis: high tick fit residual (0.591),4.0,4.0,0.9992323470278832,0.9999911057473106,0.0108897887076258,0.0016516790377388,0.0010638535287344
+line_34,line,2.0,211,x axis: high tick fit residual (3.459) | y axis: high tick fit residual (4.950),1.0,1.0,-16.951449786097147,-1.800363416833335,5.266980175806213,1.209984077988981,17.269880574602112
+line_35,line,1.0,103,,1.0,1.0,,0.9999837528295286,0.4015238464590145,0.1736359983442337,0.2422803619906967
+line_36,line,2.0,60,x axis: high tick fit residual (3.376),2.0,6.0,-0.3625164609796287,0.9999794954914492,1.375534544111006,0.0523814738471992,0.0339950170645244
+line_37,line,2.0,240,,1.0,1.0,,0.9999951646212925,0.1165306305034001,0.0008478108548179,0.06477935211959
+line_38,line,4.0,480,,4.0,5.0,,0.999984239351712,1.1618847114348418,0.2951182856207303,0.165943136278714
+line_39,line,0.0,0,x axis: fewer than two tick values; calibrate manually | structure gate: axes could not be calibrated automatically,0.0,16.0,,0.9999871551496646,,,
+line_4,line,3.0,269,x axis: high tick fit residual (325.756) | y axis: high tick fit residual (0.054),3.0,4.0,-23.543883948097328,0.9999945234518988,0.620093658090495,0.578688661879069,20.330692222771944
+line_40,line,5.0,256,x axis: high tick fit residual (0.707) | y axis: high tick fit residual (0.063),4.0,4.0,0.9310344827586212,0.999995183735439,0.1379670980319365,0.0173680950970723,1.0389734943402011
+line_41,line,3.0,148,x axis: high tick fit residual (87.394) | y axis: high tick fit residual (7.636),3.0,4.0,-0.5956380360995395,-13.088787532216166,3.7523451224973337,1.305880209408331,8.257347730894994
+line_42,line,3.0,360,x axis: high tick fit residual (263.913),3.0,4.0,-8.844545368537107,0.9999973300938472,0.7714871542752989,0.6812259981196819,0.5225923203486897
+line_44,line,4.0,252,x axis: high tick fit residual (15.375) | y axis: high tick fit residual (5.798),4.0,4.0,0.2760886171583707,-0.5694984436320831,0.1599713190351932,0.4039633833203953,0.0013264897488827
+line_45,line,2.0,64,y axis: high tick fit residual (15.466),2.0,16.0,,0.3544885620287527,,,
+line_46,line,1.0,120,x axis: high tick fit residual (402001676.889) | y axis: high tick fit residual (3.403),1.0,2.0,-0.3325983378274204,-11.7507188384471,0.5708430963423906,1.2967834104341318,1.0634712649794031
+line_47,line,2.0,128,,2.0,2.0,0.9999986070533078,0.999997474966396,0.0174824720361903,0.1050498895890814,0.0128027918633819
+line_48,line,1.0,12,y axis: high tick fit residual (0.412),1.0,2.0,0.9999984416642842,0.9999974501250376,0.00270648313044,0.0016094762368005,1.7305930988566047
+line_49,line,3.0,142,y axis: high tick fit residual (2.795),3.0,3.0,0.9999936870679588,-15.904216489623522,1.8275534062285328,1.8419693132771664,2.2137876529365017
+line_5,line,0.0,0,no coloured line series found | no data series extracted,0.0,3.0,0.9999967906972016,0.9999947802893284,,,
+line_50,line,3.0,154,x axis: high tick fit residual (0.436) | y axis: high tick fit residual (2.547),3.0,3.0,0.995667286426996,-7.630199649795861,2.615348719796613,1.6499679110699623,2.245158775588886
+scatter_10,scatter,3.0,56,x axis: high tick fit residual (2258.948),3.0,4.0,-2.3563499203091234,0.9999886335640809,1.1544684558797491,0.03922637832152,3.173311892439775
+scatter_11,scatter,6.0,75,x axis: high tick fit residual (16.904),1.0,1.0,0.0203525812405195,0.9999971624192384,0.3403101553923611,0.0921056923073411,0.0671000681693889
+scatter_12,scatter,4.0,102,x axis: high tick fit residual (0.063),1.0,1.0,0.9998739660476827,0.9999924494701764,0.6569046322278591,0.2025598149630631,9.827040852281412
+scatter_13,scatter,3.0,18,x axis: high tick fit residual (0.031),3.0,3.0,0.9992965920885712,0.9999970779158076,3.1056216905528924,0.7527134634485765,0.0342596617948321
+scatter_15,scatter,6.0,14,x axis: high tick fit residual (316228.932),2.0,2.0,-0.1111338680574642,0.9999799652233552,0.4594073043651296,0.0350057630511761,2.293542491964124
+scatter_16,scatter,6.0,16,x axis: high tick fit residual (0.198) | y axis: high tick fit residual (0.043),6.0,8.0,0.999675238757452,0.9999908679135008,0.4805849040720438,1.1791196631067404,21.626320683241968
+scatter_19,scatter,6.0,79,y axis: high tick fit residual (0.029),1.0,1.0,0.999995727998838,0.99999161350663,0.4563545817187609,0.142866942904177,12.59422727836459
+scatter_2,scatter,2.0,54,x axis: high tick fit residual (3.584),2.0,6.0,0.992449975296736,0.9999997582893072,0.1140081488033338,0.0400938131549038,7.259474131242774
+scatter_20,scatter,6.0,82,x axis: high tick fit residual (0.262) | y axis: high tick fit residual (0.099),1.0,1.0,0.999910788960134,0.9999877839988324,0.3776059809140778,0.4869100780106168,23.713248206876585
+scatter_21,scatter,4.0,31,x axis: high tick fit residual (5.427),4.0,4.0,-3.2757699987486246,0.9999899817166328,0.6793853636148062,0.6191108796241089,0.3421730161542979
+scatter_23,scatter,6.0,119,x axis: high tick fit residual (133862970.998) | y axis: high tick fit residual (2.147),4.0,4.0,-0.077363718925316,-12.411909472608416,1.8002060208857422,1.0536125894711836,1.4037242335618312
+scatter_24,scatter,5.0,391,x axis: high tick fit residual (54.334),5.0,6.0,-1.3711430150070747,0.9999915002124948,1.0315852885462995,0.412418513573208,11.91591834946021
+scatter_25,scatter,5.0,43,x axis: high tick fit residual (22.054) | y axis: high tick fit residual (0.031),5.0,6.0,-8.017670536712231,0.99998133442285,0.4668282857704541,0.1961574016661282,7.759375587325503
+scatter_3,scatter,5.0,18,y axis: high tick fit residual (79.425),5.0,12.0,0.9999933890416756,-7.70109827213923,0.9567630553204768,1.3581423483016737,62.18959859583098
+scatter_5,scatter,6.0,18,x axis: high tick fit residual (4.762) | y axis: high tick fit residual (0.211),6.0,6.0,-0.0705094511015027,0.9999991103750288,2.531344165464876,0.4979926230237237,285.21961932286484
+scatter_7,scatter,1.0,2,x axis: high tick fit residual (8.744),1.0,6.0,-0.2495995791330989,0.9998883294457752,0.0690874811918114,0.9756303885262714,1.3333883870019607
+scatter_9,scatter,4.0,27,x axis: high tick fit residual (15.391) | y axis: high tick fit residual (0.325),4.0,10.0,-35.44450136682005,-1.3127786281845824,0.0195586742496572,0.1226122999112898,0.0094859570110837
+bar_49,bar,2.0,8,"x axis: high tick fit residual (30.010, 19% of span) | y axis: high tick fit residual (18.209, 23% of span)",2.0,4.0,0.7916923773785514,0.5771723164423437,0.6775183460409054,0.7959748035745347,28.339274435425363
+bar_5,bar,0.0,0,"x axis: categorical ticks (3 labels), index calibration | y axis: fewer than two tick values; calibrate manually | structure gate: axes could not be calibrated automatically",0.0,3.0,1.0,,,,
+bar_50,bar,0.0,0,y axis: high tick fit residual (0.063) | no bar rectangles found | no data series extracted,0.0,10.0,,0.9999924166558884,,,
+bar_52,bar,0.0,0,"x axis: high tick fit residual (4.077, 59% of span) | y axis: high tick fit residual (4.754, 59% of span) | no bar rectangles found | no data series extracted",0.0,1.0,-719288478.9208813,,,,
+bar_53,bar,4.0,120,"x axis: categorical ticks (13 labels), index calibration",4.0,38.0,0.9701127246082804,0.9999972589300348,0.6198685309030364,1.3401611713400623,0.1115763355625465
+bar_62,bar,0.0,0,"x axis: high tick fit residual (3.123, 45% of span) | y axis: high tick fit residual (4.576, 46% of span) | structure gate: stacked bars detected (multiple colour segments per column); stacked-bar extraction is not enabled yet",0.0,1.0,-3525590.610716272,-1.065554143496096,,,
+line_51,line,4.0,480,"x axis: high tick fit residual (3.018, 30% of span) | y axis: high tick fit residual (3.021, 76% of span)",4.0,4.0,0.1795658595893883,-8.364023064853985,1.4481870247119817,1.440841526001175,2.135456164767228
+line_55,line,1.0,8,,1.0,3.0,0.9999962832464272,0.9999870812359566,0.0097805058953532,0.0068872761300262,0.0380501351101504
+line_56,line,0.0,0,x axis: fewer than two tick values; calibrate manually | structure gate: axes could not be calibrated automatically,0.0,4.0,,0.9999754640921532,,,
+line_57,line,5.0,377,"x axis: high tick fit residual (0.134, 45% of span)",5.0,12.0,-0.7710726289366541,0.6666666666666667,4.027568477653234,0.7621707106434352,0.3076666666666666
+line_59,line,2.0,171,x axis: high tick fit residual (3.701),2.0,2.0,0.9948621044067292,0.9999896137425024,0.1174398920159601,0.0340832186296869,0.0122309655593146
+line_6,line,0.0,0,"y axis: high tick fit residual (0.063, 63% of span) | no coloured line series found | no data series extracted",0.0,2.0,,-0.6666663891665754,,,
+line_60,line,1.0,28,,1.0,2.0,1.0,0.9999852943668952,0.0143638754550392,0.1314398897205928,0.0295845571248261
+line_61,line,2.0,115,x axis: high tick fit residual (0.150),2.0,2.0,0.9994997018208568,0.9999885292576376,0.345227357558742,0.943775165543216,0.5974702387794866
+line_62,line,1.0,27,"x axis: high tick fit residual (439110.190, 45% of span)",1.0,3.0,-0.2499942313571457,0.999993343633248,0.0082182109288864,0.0167259743507108,0.0038843907353945
+line_63,line,3.0,360,x axis: high tick fit residual (0.075),3.0,29.0,0.9998641281517968,0.999995756573592,0.023558934558606,0.0124266763141897,0.007333049867812
+line_64,line,3.0,144,"x axis: high tick fit residual (2.120, 27% of span) | y axis: high tick fit residual (22.588, 23% of span)",3.0,4.0,0.3520578143166523,0.5314639734493622,0.2186915658539112,0.0297844717580998,1.9856636283819824
