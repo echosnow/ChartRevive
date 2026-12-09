@@ -87,3 +87,70 @@ def test_uncalibrated_axes_are_blocked() -> None:
     )
     assert report.supported is False
     assert "calibrated" in " ".join(report.reasons)
+
+# --- dual-axis gate (real figures from the benchmark, when available) ---
+from pathlib import Path
+
+import pytest
+
+from chartrevive.io.image import load_image
+from chartrevive.schema import AxisSpec
+from chartrevive.vision.plot_area import detect_plot_area
+
+_BENCH = Path(__file__).resolve().parents[1] / "data" / "real" / "chartmimic" / "bench100full"
+
+
+def _calibrated_axis(values: list[float]) -> AxisSpec:
+    n = max(1, len(values) - 1)
+    ticks = [(100.0 * i / n, value) for i, value in enumerate(values)]
+    return AxisSpec(ticks=ticks, calibrated=True)
+
+
+@pytest.mark.skipif(not (_BENCH / "line_34.png").exists(), reason="real benchmark image not present")
+def test_dual_axis_is_blocked() -> None:
+    image = load_image(str(_BENCH / "line_34.png"))
+    area = detect_plot_area(image)
+    report = analyze_structure(
+        image,
+        area,
+        requested_type="line",
+        x_axis=_calibrated_axis([0.0, 1.0]),
+        y_axis=_calibrated_axis([2.0, 10.0]),
+    )
+    assert report.supported is False
+    assert report.family == "dual_axis"
+    assert report.metrics["right_label_groups"] >= 5
+
+
+@pytest.mark.skipif(not (_BENCH / "line_60.png").exists(), reason="real benchmark image not present")
+def test_twin_axis_with_same_scale_is_allowed() -> None:
+    image = load_image(str(_BENCH / "line_60.png"))
+    area = detect_plot_area(image)
+    report = analyze_structure(
+        image,
+        area,
+        requested_type="line",
+        x_axis=_calibrated_axis([0.0, 1.0]),
+        y_axis=_calibrated_axis([-1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5]),
+    )
+    assert report.supported is True
+    assert report.family == "line"
+
+def test_stacked_bars_extract_segments() -> None:
+    from chartrevive.schema import AxisSpec
+    from chartrevive.vision.bar import extract_stacked_bars
+
+    image = _canvas(300, 320)
+    area = PlotArea(
+        left=20, top=20, right=300, bottom=280, x_axis_y=280, y_axis_x=20
+    )
+    for x in (60, 140, 220):
+        cv2.rectangle(image, (x, 200), (x + 40, 280), (60, 160, 60), -1)
+        cv2.rectangle(image, (x, 120), (x + 40, 200), (220, 80, 60), -1)
+    x_axis = AxisSpec(a=1 / 140.0, b=-20 / 140.0, calibrated=True)
+    y_axis = AxisSpec(a=-1 / 260.0, b=280 / 260.0, calibrated=True)
+    result = extract_stacked_bars(image, area, x_axis, y_axis)
+    assert len(result.series) == 2
+    for series in result.series:
+        assert len(series.points) == 3
+        assert all(abs(point.y - 0.3077) < 0.02 for point in series.points)

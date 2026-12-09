@@ -104,3 +104,94 @@ def extract_bars(
     if not series:
         return BarResult(warnings=["no bar rectangles found"])
     return BarResult(series=series)
+
+def extract_stacked_bars(
+    image: np.ndarray,
+    area: PlotArea,
+    x_axis: AxisSpec,
+    y_axis: AxisSpec,
+    max_series: int = 8,
+) -> BarResult:
+    """Extract stacked-bar segment values (one series per colour).
+
+    Each coloured component is one segment; its value is the difference between
+    the top and bottom of that segment, so the stack order does not matter.
+    """
+    roi = area.crop(image)
+    if roi.size == 0 or not x_axis.calibrated or not y_axis.calibrated:
+        return BarResult(warnings=["invalid plot area or uncalibrated axes"])
+    if y_axis.scale == "log":
+        return BarResult(warnings=["stacked bars on a log axis are not supported"])
+
+    hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+    saturation = hsv[:, :, 1]
+    value = hsv[:, :, 2]
+    # Include neutral grey fills (common for "other"/"transition" stacks) but
+    # exclude white background, black text and thin grid lines.
+    colored = ((saturation > 50) & (value > 40)) | (
+        (saturation <= 50) & (value > 60) & (value < 200)
+    )
+    if int(colored.sum()) < 120:
+        return BarResult(warnings=["no coloured stacked bars found"])
+
+    pixels = roi[colored].reshape(-1, 3).astype(np.float32)
+    k = max(2, min(max_series + 1, 8, len(pixels)))
+    kmeans = fit_kmeans(pixels, k)
+    full_labels = np.full(colored.shape, -1, dtype=int)
+    full_labels[colored] = kmeans.labels_
+    groups = _merge_centers(kmeans.cluster_centers_, threshold=60.0)
+
+    roi_h, roi_w = roi.shape[:2]
+    series: list[Series] = []
+    for group in groups:
+        mask = np.isin(full_labels, group)
+        if int(mask.sum()) < 80:
+            continue
+        n, _, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), 8)
+        by_x: dict[int, tuple[float, float, int]] = {}
+        for i in range(1, n):
+            x, y, w, h, area_px = stats[i]
+            if area_px < 35 or w < 3 or h < 2:
+                continue
+            if w > 0.6 * roi_w:
+                continue
+            # Segments are solid rectangles; this rejects text/annotation blobs.
+            if area_px < 0.55 * w * h:
+                continue
+            cx = x + w / 2.0
+            top_value = y_axis.pixel_to_value(area.top + y)
+            bottom_value = y_axis.pixel_to_value(area.top + y + h)
+            value = top_value - bottom_value
+            if not (math.isfinite(value) and value > 0):
+                continue
+            key = int(round(cx / max(2.0, 0.01 * roi_w)))
+            previous = by_x.get(key)
+            if previous is None or area_px > previous[2]:
+                by_x[key] = (cx, value, area_px)
+        points: list[DataPoint] = []
+        for cx, value, _ in by_x.values():
+            xv = x_axis.pixel_to_value(area.left + cx)
+            if not math.isfinite(xv):
+                continue
+            points.append(
+                DataPoint(
+                    x=xv,
+                    y=value,
+                    pixel=(area.left + cx, area.top + roi_h // 2),
+                    confidence=0.55,
+                )
+            )
+        if not points:
+            continue
+        points.sort(key=lambda p: p.x)
+        color = _hex_color(kmeans.cluster_centers_[group[0]])
+        series.append(
+            Series(
+                name=f"series {len(series) + 1}",
+                color=color,
+                points=points,
+            )
+        )
+    if not series:
+        return BarResult(warnings=["no stacked-bar segments found"])
+    return BarResult(series=series)

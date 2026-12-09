@@ -12,7 +12,7 @@ from chartrevive.calibration import fit_axis, suggest_scale
 from chartrevive.io.image import crop_box, load_image, sha256_file
 from chartrevive.io.pdf import render_page
 from chartrevive.schema import AxisSpec, ChartSpec, SourceInfo
-from chartrevive.vision.bar import extract_bars
+from chartrevive.vision.bar import extract_bars, extract_stacked_bars
 from chartrevive.vision.classify import classify_chart
 from chartrevive.vision.labels import associate_legend, extract_axis_labels
 from chartrevive.vision.line import extract_lines
@@ -43,6 +43,7 @@ class PipelineOptions:
     style: str = "default"
     extract_labels: bool = True
     structure_gate: bool = True
+    stacked_bars: bool = True
     vlm_arbitration: bool = False
 
 
@@ -247,7 +248,12 @@ def _run_on_image(
             except Exception as exc:  # VLM is advisory, never fatal
                 warnings.append(f"VLM arbitration skipped: {exc}")
         spec.structure = structure_dict
-        if not structure.supported:
+        stacked_supported = (
+            structure.family == "stacked_bar"
+            and options.stacked_bars
+            and spec.chart_type == "bar"
+        )
+        if not structure.supported and not stacked_supported:
             warnings.append(
                 "structure gate: "
                 + ("; ".join(structure.reasons) or "unsupported chart structure")
@@ -280,6 +286,10 @@ def _run_on_image(
         )
     elif spec.chart_type == "scatter":
         extracted = extract_scatter(
+            image, area, x_axis, y_axis, max_series=options.max_series
+        )
+    elif spec.structure.get("family") == "stacked_bar":
+        extracted = extract_stacked_bars(
             image, area, x_axis, y_axis, max_series=options.max_series
         )
     else:
