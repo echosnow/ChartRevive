@@ -49,15 +49,15 @@
 | P1 | VLM 仲裁接口（可选） | ✅ 接口已接，默认关闭；没有 API key 时不调用 |
 | P1 | 多面板 | ✅ 1xN/2x1；规则 2x2 已通过合成测试 |
 | P1 | 堆叠柱抽取 | ✅ 初版：按颜色分段，段值=上底−下底；真实 bar_2 NRMSE 0.024 |
-| P1 | 误差棒抽取 | ✅ 初版：柱状图上方黑色误差棒自动抽取；line/scatter 可手工填写 `y_err` 并生成 `errorbar` 代码 |
+| P1 | 误差棒抽取 | ✅ 初版：柱状图黑色误差棒、marker 折线图误差棒自动抽取；其他类型可手工填写 `y_err` 并生成 `errorbar` 代码 |
 | P2 | 风格/一致性 lint | ✅ 初版 |
 | P2 | 真实 benchmark + 失败分析 | ✅ 100 张已跑，失败分类已记录 |
-| P2 | 人工研究 / 主动学习 | ❌ 未实现（课程项目边界） |
+| P2 | 人工研究 / 主动学习 | ⚠️ 部分：低置信点复核队列 + CSV 导出；无真实用户实验/在线学习闭环 |
 
 ### 暂不支持
 
 - 多面板/子图自动切分覆盖 1xN / 2x1 / 规则 2x2；复杂版式、3D 图、雷达图、桑基图、地图未支持；
-- 误差棒自动抽取目前只覆盖柱状图的黑色误差棒；line/scatter 需要手工填写 `y_err`，饼图/热力图未支持；
+- 误差棒自动抽取覆盖柱状图与 marker 折线图；scatter 和其他类型需手工填写 `y_err`，饼图/热力图未支持；
 - 堆叠柱已支持线性轴；log 轴堆叠柱仍拒绝；
 - 无 marker 的折线图仍使用逐列采样（会输出 120 个采样点，而不是原始数据点）；
 - 轴标题/图例 OCR 是 best-effort，失败时回退到 `x`/`y` 与 `series N`；
@@ -266,7 +266,7 @@ chartrevive/                    # 仓库根（= 作业根目录下的 chartreviv
 > 均值会被个别量级极大或轴标定错误的图（如 bar_29）拉爆，跨图比较请看中位数。
 
 逐图报告与覆盖图：`results/real_bench100full/real_report.csv`、`data/real/chartmimic/bench100full`。  
-失败分类（人工读覆盖图 + warning）：
+失败分类详见 `results/real_bench100full/failure_classification.md`：
 1. **无数据可抽**（热力图/双轴/坐标轴无法标定/多面板误判）：被结构门控拦截，24 张；
 2. **轴标定错误**（OCR tick 缺/错、旋转标签、双轴）：双轴已能被门控拦截（如 line_34/line_48，代价是损失少量本来可用的图）；其余中位误差仍偏高；
 3. **系列/图例未对齐**：多系列图的颜色、图例名、marker 数量不一致；
@@ -290,13 +290,13 @@ chartrevive/                    # 仓库根（= 作业根目录下的 chartreviv
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
-# 59 passed
+# 60 passed
 ```
 
 覆盖：
 
 - `test_calibration.py`：数字解析、线性/对数拟合、尺度建议、log 标签解析；
-- `test_pipeline.py`：折线/散点/柱状端到端抽取（含 OCR、marker 点、结构门控、柱状误差棒）；
+- `test_pipeline.py`：折线/散点/柱状端到端抽取（含 OCR、marker 点、结构门控、柱状/折线误差棒）；
 - `test_labels.py`：轴标题与图例文字 OCR；
 - `test_panels.py`：1x2 与规则 2x2 多面板切分、逐面板抽取；
 - `test_codegen.py`：模板生成、子进程执行、预览图、误差棒脚本；
@@ -326,7 +326,7 @@ chartrevive/                    # 仓库根（= 作业根目录下的 chartreviv
 
 尚未完成 / 明确边界：
 
-1. **误差棒**：柱状图黑色误差棒已自动抽取；line/scatter 仍需手工填 `y_err`，未做自动检测；
+1. **误差棒**：柱状图与 marker 折线图已自动抽取；scatter 仍需手工填 `y_err`；
 2. **真实图自动精度**：100 张中位 NRMSE 0.474，距离“无人复核直接可用”还有明显差距；
 3. **人工研究 / 主动学习**：已做低置信队列，但未做真实用户实验与在线学习闭环；
 4. **100 张可用集**：已完成（`bench100full`）；`bench135` 有 103 张可用，可继续扩充。
@@ -335,7 +335,7 @@ chartrevive/                    # 仓库根（= 作业根目录下的 chartreviv
 
 1. 轴标定可靠性（旋转标签、双轴、OCR tick 缺失）——当前最大误差来源；
 2. 系列/图例对齐与 marker 数量一致性；
-3. 误差棒专用抽取器：柱状图已支持，继续补 line/scatter；堆叠柱继续提升（图例/颜色合并）；
+3. 误差棒专用抽取器：柱状图与 marker 折线图已支持，继续补 scatter；堆叠柱继续提升（图例/颜色合并）；
 4. 真实用户人工复核研究，量化“节省时间”而不是只报 NRMSE。
 
 ---
@@ -346,7 +346,7 @@ chartrevive/                    # 仓库根（= 作业根目录下的 chartreviv
 - `--panels` 对所有面板使用同一 `--chart-type`；混合图型面板需逐面板运行。
 - PDF 高 DPI 渲染后轴标签会放大，自动 OCR 是 best-effort；PDF 场景建议用 `--x-ticks/--y-ticks` 手动提供刻度（`tests/test_pdf.py` 即走此路径）。
 - 对数轴的自动标定是 best-effort；极端 formatter 或旋转标签建议手动刻度。
-- 柱状图支持普通/分组/线性轴堆叠柱和黑色误差棒；log 轴堆叠柱、line/scatter 自动误差棒仍未支持。
+- 柱状图支持普通/分组/线性轴堆叠柱和黑色误差棒；marker 折线图支持误差棒；log 轴堆叠柱、scatter 自动误差棒仍未支持。
 - 轴标题/图例 OCR 是 best-effort，失败时生成脚本回退到 `x`/`y` 标签。
 - 真实图成功率和精度仍不足：benchmark 中位 NRMSE 0.474，多数图需要人工修正轴/系列后才能用于论文。
 - 抽取的是图像估计值，不能替代作者原始数据；正式使用需人工复核并保留出处。

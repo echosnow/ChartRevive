@@ -68,6 +68,54 @@ def _sample_columns(mask: np.ndarray) -> list[tuple[int, float]]:
     return points
 
 
+def _marker_error_pixels(
+    roi: np.ndarray, clean: np.ndarray, lx: float, ly: float
+) -> int:
+    """Upper half of a vertical error bar centred on a marker, in pixels.
+
+    Works for error bars drawn in either the series colour or black.  Only used
+    in marker mode: dense column-sampled lines would otherwise misread steep
+    segments as error stems.
+    """
+    h, w = clean.shape[:2]
+    x = int(round(lx))
+    y = int(round(ly))
+    if y < 4 or x < 2 or x >= w - 2:
+        return 0
+    gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+    mask = clean | (gray < 110)
+    x0, x1 = max(0, x - 2), min(w, x + 3)
+    if x0 >= x1:
+        return 0
+    widths = mask[:y, x0:x1].sum(axis=1)
+    column = widths > 0
+    run = 0
+    gap = 0
+    for yy in range(y - 8, max(-1, y - 80), -1):
+        # A real error stem is thin; shaded confidence bands and filled areas
+        # occupy the whole 5-px probe window and must not be mistaken for one.
+        if column[yy] and widths[yy] <= 3:
+            run = y - yy
+            gap = 0
+        else:
+            gap += 1
+            if gap > 1:
+                break
+    if run < 5:
+        return 0
+    cap_y = max(0, y - run - 2)
+    cap = 0
+    for yy in range(cap_y, min(y, cap_y + 5)):
+        row = mask[yy, max(0, x - 12) : min(w, x + 13)]
+        cap = max(cap, int(row.sum()))
+    if not (5 <= cap <= 26):
+        return 0
+    # The cap must be centred on the stem, not an unrelated long horizontal edge.
+    if not mask[cap_y, max(0, x - 3) : min(w, x + 4)].any():
+        return 0
+    return run
+
+
 def _detect_markers(mask: np.ndarray) -> list[tuple[float, float]]:
     """Detect marker centres as distance-transform peaks along the line."""
     if mask.size == 0:
@@ -200,20 +248,38 @@ def extract_lines(
             )
 
         points: list[DataPoint] = []
+        errors: list[int] = []
         for lx, ly in pts:
             gx, gy = area.left + lx, area.top + ly
             xv = x_axis.pixel_to_value(gx)
             yv = y_axis.pixel_to_value(gy)
             if not (math.isfinite(xv) and math.isfinite(yv)):
                 continue
+            err_px = _marker_error_pixels(roi, clean, lx, ly) if marker_mode else 0
+            errors.append(err_px)
+            y_err = None
+            if err_px:
+                err_top = y_axis.pixel_to_value(gy - err_px)
+                if math.isfinite(err_top):
+                    candidate = abs(err_top - yv)
+                    if math.isfinite(candidate) and candidate > 0:
+                        y_err = candidate
             points.append(
                 DataPoint(
                     x=xv,
                     y=yv,
+                    y_err=y_err,
                     pixel=(float(gx), float(gy)),
                     confidence=confidence,
                 )
             )
+        # Only trust error bars when most markers show a stem + cap; isolated
+        # grid/text crossings should not produce sparse y_err values.
+        if marker_mode and (
+            len(points) < 6 or sum(1 for e in errors if e) / len(points) < 0.6
+        ):
+            for point in points:
+                point.y_err = None
         if len(points) < 5:
             continue
         if len(points) > max_points:

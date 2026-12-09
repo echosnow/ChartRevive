@@ -95,3 +95,35 @@ def test_bar_pipeline_extracts_error_bars(tmp_path: Path):
     errors = [p.y_err for p in points if p.y_err is not None]
     assert len(errors) >= 3
     assert all(0.2 < err < 1.0 for err in errors)
+
+
+def test_line_pipeline_extracts_error_bars(tmp_path: Path):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(6, 4), dpi=150)
+    ax.errorbar(
+        [1, 2, 3, 4, 5, 6],
+        [2.0, 3.2, 2.8, 4.1, 3.7, 4.5],
+        yerr=[0.3, 0.5, 0.4, 0.6, 0.3, 0.5],
+        marker="o",
+        capsize=4,
+        linewidth=1.5,
+    )
+    ax.set_xlabel("X")
+    ax.set_ylabel("Y")
+    fig.tight_layout()
+    image_path = tmp_path / "line_errbar.png"
+    fig.savefig(image_path)
+    plt.close(fig)
+
+    result = run_pipeline(
+        image_path,
+        PipelineOptions(chart_type="line", extract_labels=False),
+    )
+    points = [p for s in result.spec.series for p in s.points]
+    errors = [p.y_err for p in points if p.y_err is not None]
+    assert len(errors) >= 4
+    assert all(0.15 < err < 1.0 for err in errors)
