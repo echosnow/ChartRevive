@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from chartrevive.codegen.generator import load_style, render_code
 from chartrevive.codegen.runner import run_figure_code
@@ -38,3 +39,20 @@ def test_render_and_run_code(tmp_path: Path):
     assert result.ok, result.stderr
     assert result.preview is not None
     assert result.preview.exists()
+
+
+@pytest.mark.parametrize("chart_type", ["line", "scatter", "bar"])
+def test_error_bars_are_rendered(tmp_path: Path, chart_type: str):
+    spec = make_spec()
+    spec.chart_type = chart_type
+    for series in spec.series:
+        for point in series.points:
+            point.y_err = 0.05
+    code = render_code(spec, load_style("default"))
+    assert "yerr" in code or "errorbar(" in code
+
+    (tmp_path / "figure.py").write_text(code, encoding="utf-8")
+    pd.DataFrame(spec.to_rows()).to_csv(tmp_path / "data.csv", index=False)
+    result = run_figure_code(tmp_path)
+    assert result.ok, result.stderr
+    assert result.preview is not None and result.preview.exists()

@@ -15,6 +15,30 @@ colors = {{ series_colors | tojson }}
 fig, ax = plt.subplots(figsize=({{ width_in }}, {{ height_in }}), dpi={{ style.dpi }})
 for name, group in data.groupby("series", sort=False):
     group = group.sort_values("x")
+{% if has_yerr %}
+    if "y_err" in group and group["y_err"].notna().any():
+        ax.errorbar(
+            group["x"],
+            group["y"],
+            yerr=group["y_err"],
+            color=colors.get(name),
+            marker={% if line_marker %}{{ line_marker | tojson }}{% else %}None{% endif %},
+            markersize={{ style.line_marker_size }},
+            linewidth={{ style.line_width }},
+            capsize=3,
+            label=name,
+        )
+    else:
+        ax.plot(
+            group["x"],
+            group["y"],
+            color=colors.get(name),
+            marker={% if line_marker %}{{ line_marker | tojson }}{% else %}None{% endif %},
+            markersize={{ style.line_marker_size }},
+            linewidth={{ style.line_width }},
+            label=name,
+        )
+{% else %}
     ax.plot(
         group["x"],
         group["y"],
@@ -24,6 +48,7 @@ for name, group in data.groupby("series", sort=False):
         linewidth={{ style.line_width }},
         label=name,
     )
+{% endif %}
 
 ax.set_xlabel({{ x_label | tojson }})
 ax.set_ylabel({{ y_label | tojson }})

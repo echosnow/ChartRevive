@@ -70,5 +70,8 @@ def render_code(spec: ChartSpec, style: dict | None = None) -> str:
         "legend_frameon": bool(style.get("legend_frameon", False)),
         # Dense extracted curves should not draw a marker at every sample.
         "line_marker": style.get("line_marker") if max_points <= 40 else None,
+        # Only emit error-bar calls when at least one point carries an error.
+        "has_yerr": any(p.y_err is not None for s in spec.series for p in s.points),
+        "has_xerr": any(p.x_err is not None for s in spec.series for p in s.points),
     }
     return template.render(**context)

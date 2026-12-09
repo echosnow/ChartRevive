@@ -18,6 +18,18 @@ fig, ax = plt.subplots(figsize=({{ width_in }}, {{ height_in }}), dpi={{ style.d
 for i, name in enumerate(names):
     group = data[data["series"] == name].sort_values("x")
     offset = (i - (len(names) - 1) / 2.0) * bar_width
+{% if has_yerr %}
+    yerr = group["y_err"] if "y_err" in group and group["y_err"].notna().any() else None
+    ax.bar(
+        group["x"] + offset,
+        group["y"],
+        width=bar_width,
+        color=colors.get(name),
+        label=name,
+        yerr=yerr,
+        capsize=3,
+    )
+{% else %}
     ax.bar(
         group["x"] + offset,
         group["y"],
@@ -25,6 +37,7 @@ for i, name in enumerate(names):
         color=colors.get(name),
         label=name,
     )
+{% endif %}
 
 ax.set_xlabel({{ x_label | tojson }})
 ax.set_ylabel({{ y_label | tojson }})

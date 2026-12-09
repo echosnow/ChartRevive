@@ -69,3 +69,29 @@ def test_bar_pipeline(tmp_path: Path):
     assert len(result.spec.series[0].points) >= 6
     metrics = evaluate_truth(truth, result.spec)
     assert metrics["nrmse"] < 0.05
+
+
+def test_bar_pipeline_extracts_error_bars(tmp_path: Path):
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    fig, ax = plt.subplots(figsize=(5, 4), dpi=150)
+    ax.bar([0, 1, 2], [3.0, 5.0, 4.0], yerr=[0.5, 0.8, 0.3], capsize=4)
+    ax.set_xlabel("Category")
+    ax.set_ylabel("Value")
+    fig.tight_layout()
+    image_path = tmp_path / "errbar.png"
+    fig.savefig(image_path)
+    plt.close(fig)
+
+    result = run_pipeline(
+        image_path,
+        PipelineOptions(chart_type="bar", extract_labels=False),
+    )
+    points = [p for s in result.spec.series for p in s.points]
+    assert len(points) >= 3
+    errors = [p.y_err for p in points if p.y_err is not None]
+    assert len(errors) >= 3
+    assert all(0.2 < err < 1.0 for err in errors)

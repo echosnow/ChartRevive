@@ -236,6 +236,27 @@ def main() -> None:
                     st.success("已更新数据表")
             with col_b:
                 st.caption(f"当前：{result.spec.summary()}")
+
+            st.subheader("低置信点复核队列")
+            rows = pd.DataFrame(result.spec.to_rows())
+            if "confidence" in rows:
+                low = rows[rows["confidence"] < 0.55].copy()
+                low = low.sort_values("confidence").head(30)
+                st.caption(
+                    f"置信度 < 0.55 的点：{len(rows[rows['confidence'] < 0.55])} / {len(rows)}；"
+                    "建议按 pixel 坐标对照原图逐点核验后再导出。"
+                )
+                if low.empty:
+                    st.success("没有低置信点。")
+                else:
+                    st.dataframe(low, use_container_width=True, hide_index=True)
+                    st.download_button(
+                        "下载低置信点 CSV",
+                        low.to_csv(index=False).encode("utf-8"),
+                        file_name="low_confidence_points.csv",
+                        mime="text/csv",
+                    )
+
             st.subheader("坐标轴标定")
             for axis_name in ("x", "y"):
                 axis = result.spec.axes[axis_name]

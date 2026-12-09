@@ -20,6 +20,42 @@ class BarResult:
     warnings: list[str] = field(default_factory=list)
 
 
+def _upper_error_pixels(roi: np.ndarray, cx: float, top: int) -> int:
+    """Length in pixels of a dark, thin vertical error-bar stem above a bar top.
+
+    Only the upper half of a symmetric y-error bar is used; the lower half is
+    drawn inside the bar and is hard to separate from the fill colour.
+    """
+    if top <= 2:
+        return 0
+    gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+    dark = gray < 110
+    h, w = gray.shape[:2]
+    x0 = max(0, int(round(cx)) - 2)
+    x1 = min(w, int(round(cx)) + 3)
+    if x0 >= x1:
+        return 0
+    column = dark[:top, x0:x1].any(axis=1)
+    # Walk upward from the bar top, tolerating one anti-aliased gap.
+    run = 0
+    gap = 0
+    for y in range(top - 1, max(-1, top - 120), -1):
+        if column[y]:
+            run = top - y
+            gap = 0
+        else:
+            gap += 1
+            if gap > 1:
+                break
+    if run < 4:
+        return 0
+    cap_y = max(0, top - run)
+    cap_row = dark[cap_y, max(0, int(round(cx)) - 7) : min(w, int(round(cx)) + 8)]
+    if int(cap_row.sum()) < 5:
+        return 0
+    return run
+
+
 def extract_bars(
     image: np.ndarray,
     area: PlotArea,
@@ -79,12 +115,21 @@ def extract_bars(
             xv = x_axis.pixel_to_value(area.left + cx)
             if not (math.isfinite(xv) and math.isfinite(value)):
                 continue
+            err_px = _upper_error_pixels(roi, cx, y)
+            y_err = None
+            if err_px:
+                err_top = y_axis.pixel_to_value(top_global - err_px)
+                if math.isfinite(err_top):
+                    y_err = abs(err_top - top_value)
+                    if not math.isfinite(y_err) or y_err <= 0:
+                        y_err = None
             rectangularity = area_px / max(1.0, w * h)
             conf = float(np.clip(0.45 + 0.35 * rectangularity + 0.2 * min(1.0, h / 40.0), 0, 1))
             points.append(
                 DataPoint(
                     x=xv,
                     y=value,
+                    y_err=y_err,
                     pixel=(area.left + cx, top_global),
                     confidence=conf,
                 )
