@@ -40,6 +40,7 @@ chartrevive = "chartrevive.cli:main"
 [tool.setuptools]
 packages = [
     "chartrevive",
+    "chartrevive.backends",
     "chartrevive.codegen",
     "chartrevive.eval",
     "chartrevive.io",

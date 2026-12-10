@@ -15,11 +15,13 @@ import cv2
 import pandas as pd
 import streamlit as st
 
+from chartrevive.backends.manual import spec_from_manual
 from chartrevive.codegen.generator import list_styles
 from chartrevive.export import export_package
 from chartrevive.io.image import load_image
 from chartrevive.io.pdf import page_count, render_page
-from chartrevive.pipeline import PipelineOptions, overlay_result, run_pipeline
+from chartrevive.pipeline import PipelineOptions, PipelineResult, overlay_result, run_pipeline
+from chartrevive.router import audit_spec, decide_route
 from chartrevive.schema import ChartSpec
 
 st.set_page_config(page_title="ChartRevive", page_icon="📈", layout="wide")
@@ -119,6 +121,27 @@ def _download_file(label: str, path: str | None, mime: str) -> None:
     )
 
 
+def _apply_manual_upload(uploaded, image) -> None:
+    """Import a WebPlotDigitizer JSON/CSV as a fully-confirmed ChartSpec."""
+    path = Path(tempfile.mkdtemp(prefix="chartrevive_manual_")) / uploaded.name
+    path.write_bytes(uploaded.getbuffer())
+    chart_type = st.session_state.chart_type
+    if chart_type == "auto":
+        chart_type = "line"
+    spec = spec_from_manual(
+        path,
+        chart_type=chart_type,
+        source_path=st.session_state.source_path,
+    )
+    st.session_state.result = PipelineResult(
+        spec=spec,
+        image=image,
+        area=None,
+        warnings=list(spec.warnings),
+    )
+    st.session_state.export_info = None
+
+
 def main() -> None:
     _init_state()
     st.title("📈 ChartRevive")
@@ -183,6 +206,23 @@ def main() -> None:
                     _run_extraction(
                         (x0, y0, x1, y1), x_scale, y_scale, x_manual, y_manual
                     )
+
+        st.divider()
+        st.subheader("人工数字化导入（自动失败时的兜底）")
+        st.caption(
+            "用 WebPlotDigitizer 人工取点后，导出 JSON/CSV 并在这里导入。"
+            "数值视为人工确认的真值，导出包中会标记 backend=manual。"
+        )
+        manual_upload = st.file_uploader(
+            "WebPlotDigitizer JSON / CSV", type=["json", "csv"], key="manual_upload"
+        )
+        if manual_upload is not None and st.button("载入人工数据", key="load_manual"):
+            try:
+                _apply_manual_upload(manual_upload, image)
+                st.success("人工数据已载入，请到第 2 屏复核、第 3 屏导出。")
+            except Exception as exc:
+                st.error(f"人工数据导入失败：{exc}")
+
         result = st.session_state.result
         if result is not None:
             st.subheader("抽取结果")
@@ -190,13 +230,27 @@ def main() -> None:
                 for warning in result.warnings:
                     st.warning(warning)
             structure = result.spec.structure if result.spec else {}
+            audit = audit_spec(result.spec)
+            decision = decide_route(result.spec)
+            route = decision.route
+            if route == "reject":
+                st.error(f"路由建议：拒绝自动/人工导入（{'; '.join(decision.reasons)}）")
+            elif route == "manual":
+                st.warning(
+                    "路由建议：自动结果不可靠，建议用 WebPlotDigitizer 人工数字化后导入。 "
+                    f"原因：{'; '.join(decision.reasons)}"
+                )
+            else:
+                st.success(f"路由建议：可直接进入复核/导出；审计分 {audit['score']}/100。")
+            with st.expander("可靠性审计（audit.json）", expanded=False):
+                st.json(audit)
             if structure:
                 family = structure.get("family", "unknown")
                 supported = structure.get("supported", True)
                 if not supported:
                     st.error(
                         f"结构门控：识别为 {family}，当前抽取器不适用于这类图形。"
-                        "请检查原图或等待后续版本。"
+                        "请检查原图、改用手动刻度，或导入人工数字化数据。"
                     )
                 with st.expander("结构检查与标定详情"):
                     st.json(structure)
@@ -206,11 +260,14 @@ def main() -> None:
                             f"{axis_name}: scale={axis.scale}, calibrated={axis.calibrated}, "
                             f"residual={axis.fit_residual}"
                         )
-            st.image(
-                _to_rgb(overlay_result(result)),
-                caption="绿色：绘图区；红/蓝：轴；彩色点：抽取数据",
-                use_container_width=True,
-            )
+            if structure.get("backend") == "manual":
+                st.info("人工数字化数据：已跳过自动抽取，数值视为你提供的真值。")
+            else:
+                st.image(
+                    _to_rgb(overlay_result(result)),
+                    caption="绿色：绘图区；红/蓝：轴；彩色点：抽取数据",
+                    use_container_width=True,
+                )
 
     with tab2:
         result = st.session_state.result
@@ -298,7 +355,7 @@ def main() -> None:
                 if compare:
                     st.metric("SSIM", f"{compare.get('ssim', 0):.3f}")
                     st.metric("ORB matches", int(compare.get("orb_matches", 0)))
-                cols = st.columns(5)
+                cols = st.columns(6)
                 with cols[0]:
                     _download_file("data.csv", info.get("data_csv"), "text/csv")
                 with cols[1]:
@@ -309,15 +366,19 @@ def main() -> None:
                     _download_file("style.yaml", info.get("style"), "text/yaml")
                 with cols[4]:
                     _download_file("provenance.json", info.get("provenance"), "application/json")
+                with cols[5]:
+                    _download_file("audit.json", info.get("audit"), "application/json")
 
     with st.expander("使用说明与限制"):
         st.markdown(
             """
 - 先在左侧上传图片/PDF，在第 1 屏确认图区并点击“运行抽取”。
-- 如果自动标定失败，可以在 CLI 中使用 `--x-ticks "pixel:value,..."` 手动提供刻度；
-  UI 版本后续会加入点击标定。
+- 自动标定失败时：在第 1 屏填 `像素:数值` 手动刻度，或按提示用 WebPlotDigitizer
+  人工取点后，通过“人工数字化导入”上传 JSON/CSV。
+- 第 1 屏的“可靠性审计”给出 auto/manual/reject 路由与 0–100 分；`reject` 表示
+  当前抽取器不适用于该图，建议换人工路径。
 - 导出的 `data.csv` 是长表，`figure.py` 只读取该 CSV；数值是**图像估计**，不是作者原始数据。
-- 当前 MVP 支持单面板、单 y 轴、折线/散点/柱状；多面板、误差棒、3D 等留待 V2。
+- 当前支持单面板、单 y 轴、折线/散点/柱状（含堆叠柱/误差棒）；复杂子图、3D 等未支持。
 """
         )
 

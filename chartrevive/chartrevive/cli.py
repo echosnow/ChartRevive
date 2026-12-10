@@ -6,12 +6,15 @@ import argparse
 import json
 from pathlib import Path
 
+from .backends.manual import ManualBackend
 from .eval.real_eval import evaluate_real
 from .eval.run_eval import evaluate_batch
 from .eval.synth import generate_batch
 from .export import export_package
 from .io.image import save_image
+from .io.pdf import extract_figures, render_clip
 from .pipeline import PipelineOptions, overlay_result, run_panels, run_pipeline
+from .router import audit_spec, decide_route
 from .schema import ChartSpec
 from .style_lint import lint_spec
 
@@ -58,6 +61,31 @@ def cmd_extract(args: argparse.Namespace) -> int:
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    if args.manual_data:
+        if args.panels:
+            print("--manual-data cannot be combined with --panels")
+            return 2
+        backend = ManualBackend(
+            args.manual_data,
+            chart_type="line" if args.chart_type == "auto" else args.chart_type,
+        )
+        manual = backend.extract(args.input, options)
+        spec = manual.spec
+        print(spec.summary())
+        for warning in manual.warnings:
+            print(f"  warning: {warning}")
+        decision = decide_route(spec)
+        print(f"  route: {decision.route} ({'; '.join(decision.reasons)})")
+        package = export_package(
+            spec,
+            out_dir,
+            style_name=args.style,
+            render=not args.no_render,
+            original_image=manual.image,
+        )
+        print(json.dumps(package, ensure_ascii=False, indent=2))
+        return 0
+
     if args.panels:
         results = run_panels(args.input, options, max_panels=args.max_panels)
         for i, result in enumerate(results):
@@ -79,6 +107,8 @@ def cmd_extract(args: argparse.Namespace) -> int:
 
     result = run_pipeline(args.input, options)
     print(result.spec.summary())
+    decision = decide_route(result.spec)
+    print(f"  route: {decision.route} ({'; '.join(decision.reasons)})")
     for warning in result.warnings:
         print(f"  warning: {warning}")
 
@@ -128,6 +158,44 @@ def cmd_lint(args: argparse.Namespace) -> int:
     return 1 if any(issue["level"] == "error" for issue in issues) else 0
 
 
+def cmd_pdf_figures(args: argparse.Namespace) -> int:
+    """Suggest figure regions in a PDF and optionally save each crop."""
+    candidates = extract_figures(args.pdf, max_pages=args.max_pages)
+    payload = [
+        {
+            "index": index,
+            "page": candidate.page,
+            "bbox": [round(v, 2) for v in candidate.bbox],
+            "caption": candidate.caption,
+            "score": candidate.score,
+        }
+        for index, candidate in enumerate(candidates)
+    ]
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
+    if not candidates:
+        print("no figure candidates found; use --bbox on a page instead", flush=True)
+        return 1
+    if args.out:
+        out_dir = Path(args.out)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        saved = []
+        for index, candidate in enumerate(candidates):
+            image = render_clip(args.pdf, candidate.page, candidate.bbox, dpi=args.dpi)
+            path = out_dir / f"figure_{index:02d}_p{candidate.page}.png"
+            save_image(path, image)
+            saved.append(str(path))
+        print(json.dumps({"out_dir": str(out_dir), "figures": saved}, indent=2))
+    return 0
+
+
+def cmd_audit(args: argparse.Namespace) -> int:
+    spec = ChartSpec.model_validate_json(Path(args.spec).read_text(encoding="utf-8"))
+    decision = decide_route(spec)
+    audit = audit_spec(spec)
+    print(json.dumps(audit, ensure_ascii=False, indent=2))
+    return 1 if decision.route == "reject" else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="chartrevive",
@@ -152,6 +220,11 @@ def build_parser() -> argparse.ArgumentParser:
     extract.add_argument("--no-ocr", action="store_true", help="skip OCR (manual ticks only)")
     extract.add_argument("--no-render", action="store_true", help="do not execute figure.py")
     extract.add_argument("--overlay", action="store_true", help="save overlay.png")
+    extract.add_argument(
+        "--manual-data",
+        default=None,
+        help="WebPlotDigitizer JSON/CSV export; import manual values instead of auto-extracting",
+    )
     extract.add_argument("--panels", action="store_true", help="split multi-panel figures")
     extract.add_argument("--max-panels", type=int, default=8)
     extract.add_argument(
@@ -189,6 +262,21 @@ def build_parser() -> argparse.ArgumentParser:
     lint = sub.add_parser("lint", help="style/consistency lint for a ChartSpec JSON")
     lint.add_argument("spec", help="path to spec.json")
     lint.set_defaults(func=cmd_lint)
+
+    audit = sub.add_parser(
+        "audit", help="route/reliability audit for a ChartSpec JSON (auto/manual/reject)"
+    )
+    audit.add_argument("spec", help="path to spec.json")
+    audit.set_defaults(func=cmd_audit)
+
+    pdf_figures = sub.add_parser(
+        "pdf-figures", help="suggest figure regions in a PDF from captions/graphics"
+    )
+    pdf_figures.add_argument("pdf", help="input PDF")
+    pdf_figures.add_argument("--out", default=None, help="save each suggested crop here")
+    pdf_figures.add_argument("--max-pages", type=int, default=20)
+    pdf_figures.add_argument("--dpi", type=int, default=300)
+    pdf_figures.set_defaults(func=cmd_pdf_figures)
     return parser
 
 

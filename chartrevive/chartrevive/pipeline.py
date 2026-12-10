@@ -253,6 +253,19 @@ def _run_on_image(
             and options.stacked_bars
             and spec.chart_type == "bar"
         )
+        if stacked_supported:
+            # The generic structure detector reports stacked bars as
+            # unsupported; the dedicated extractor makes them supported here.
+            structure_dict["supported"] = True
+            structure_dict["reasons"] = [
+                reason
+                for reason in structure.reasons
+                if "not enabled" not in reason
+            ]
+            structure_dict["reasons"].append(
+                "stacked bars: dedicated segment extractor enabled"
+            )
+            spec.structure = structure_dict
         if not structure.supported and not stacked_supported:
             warnings.append(
                 "structure gate: "

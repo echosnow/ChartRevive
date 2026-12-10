@@ -17,6 +17,7 @@
 |---|---|
 | 输入 PNG/JPG | ✅ |
 | 输入 PDF（按页渲染 + 手动框选图区） | ✅ |
+| PDF 图形候选定位 | ✅ `pdf-figures`：按 caption + 图形块给出候选框并导出裁剪（best-effort） |
 | 折线图抽取 | ✅ 颜色聚类 + marker 检测（优先输出真实标记点，否则逐列采样），支持多系列 |
 | 散点图抽取 | ✅ 颜色聚类 + 连通域/分水岭拆分重叠点 |
 | 柱状图抽取（普通/分组/堆叠） | ✅ 颜色聚类 + 矩形过滤；堆叠柱按颜色分段，段值=上底−下底 |
@@ -27,6 +28,8 @@
 | 图表类型自动识别 | ✅ `--chart-type auto` / UI 默认 auto；颜色连通域启发式 |
 | 结构门控（P0） | ✅ 热力图/双轴/轴不可标定 → 拒绝并给出原因；堆叠柱转专用抽取器 |
 | 人工修正 | ✅ Streamlit 表格编辑 + 手动刻度；CLI 可导出后修改 |
+| 人工数字化后端 | ✅ 导入 WebPlotDigitizer JSON/CSV（`--manual-data`），数值视为人工确认，身份标定 |
+| 路由 / 可靠性审计 | ✅ `auto / manual / reject` 三路路由 + `audit.json`（结构、轴、系列、置信度检查与 0–100 分） |
 | 代码生成 + 执行 + 渲染比对 | ✅ Jinja2 模板 + 子进程 + SSIM/ORB |
 | 风格/一致性 lint（P2） | ✅ `cli.py lint spec.json`，检查缺标签、重复系列名、log 非正值等 |
 | 合成数据评测 | ✅ 300 张可生成；30 张基线已跑通 |
@@ -44,6 +47,7 @@
 | P0 | 无 tick mark 时直接 OCR 标签 | ✅ 已修 |
 | P0 | 图例名称去重、避免数据线“偷”图例 | ✅ 改进（名称仍 best-effort） |
 | P0 | UI 手动刻度 + 结构报告 | ✅ 已接 |
+| P0 | 人工数字化后端 + 路由/审计 | ✅ WebPlotDigitizer JSON/CSV 导入；`auto/manual/reject` 路由；导出 `audit.json` |
 | P0 | 真实 benchmark（100 级） | ✅ 100 张可评测集已跑（见 5.2） |
 | P1 | 图表类型自动识别 | ✅ 初版 |
 | P1 | VLM 仲裁接口（可选） | ✅ 接口已接，默认关闭；没有 API key 时不调用 |
@@ -101,9 +105,19 @@ pip install -e .
 # 风格/一致性检查
 .\.venv\Scripts\python.exe -m chartrevive lint artifacts\demo\data.json
 
+# 路由/可靠性审计（结构、轴标定、系列、置信度；reject 时退出码 1）
+.\.venv\Scripts\python.exe -m chartrevive audit artifacts\demo\data.json
+
+# 自动抽取失败时：用 WebPlotDigitizer 人工取点，导出 JSON/CSV 后导入
+.\.venv\Scripts\python.exe -m chartrevive extract figure.png --out artifacts\manual_demo `
+  --manual-data digitized.json --chart-type line
+
 # PDF（page 从 0 开始）
 .\.venv\Scripts\python.exe -m chartrevive extract paper.pdf --out artifacts\pdf_demo `
   --page 3 --chart-type line --bbox 100,150,700,550
+
+# 先让工具按 caption/图形块建议 PDF 图形位置，并导出裁剪图
+.\.venv\Scripts\python.exe -m chartrevive pdf-figures paper.pdf --out artifacts\pdf_crops
 
 # 生成合成数据
 .\.venv\Scripts\python.exe -m chartrevive synth --n 30 --out data\generated\synthetic_eval
@@ -156,6 +170,7 @@ artifacts/<run>/
 ├── figure.py             # 可执行 Matplotlib 脚本，只读取 data.csv
 ├── style.yaml            # 风格预设
 ├── preview.png / .pdf    # 渲染结果
+├── audit.json            # 路由结论（auto/manual/reject）+ 可靠性检查 + 0–100 分
 ├── provenance.json       # 来源、版本、警告、渲染/比对结果、编辑记录
 └── README.md             # 使用说明 + “图像估计”声明
 ```
@@ -186,8 +201,10 @@ PDF/图片
   → ChartTypeClassifier（auto 时）
   → SeriesExtractor（line / scatter / bar）
   → ChartSpec（Pydantic）
+  → Router（结构/轴/系列/置信度检查 → auto / manual / reject）
   → HumanReview（Streamlit 表格编辑 + 手动刻度）
-  → Export（CSV/JSON + figure.py + style.yaml + provenance.json）
+  → ManualBackend（WebPlotDigitizer JSON/CSV 导入，可选）
+  → Export（CSV/JSON + figure.py + style.yaml + audit.json + provenance.json）
   → CodeRunner（子进程执行）
   → Comparator（SSIM + ORB）
 ```
@@ -200,15 +217,20 @@ chartrevive/                    # 仓库根（= 作业根目录下的 chartreviv
 ├── pyproject.toml              # 打包元数据、依赖、console script、pytest 配置
 ├── requirements.txt            # 与 pyproject 依赖保持一致
 ├── chartrevive/                # 可安装的包
-│   ├── cli.py                  # CLI：extract / synth / eval / real-eval / lint
+│   ├── cli.py                  # CLI：extract / synth / eval / real-eval / lint / audit
 │   ├── __main__.py             # 支持 python -m chartrevive
 │   ├── schema.py               # ChartSpec/AxisSpec/Series/DataPoint/Provenance
 │   ├── calibration.py          # 数字解析、RANSAC 标定、linear/log/category
 │   ├── pipeline.py             # 唯一业务入口 run_pipeline
+│   ├── router.py               # auto/manual/reject 路由 + 可靠性审计
 │   ├── export.py               # 导出可复现包
 │   ├── style_lint.py           # 风格/一致性 lint
 │   ├── vlm.py                  # 可选 VLM 仲裁（OpenAI-compatible HTTP）
 │   ├── styles/                 # default.yaml / nature.yaml（随包分发）
+│   ├── backends/               # BackendResult + AutoBackend + ManualBackend
+│   │   ├── base.py             # 统一后端接口
+│   │   ├── auto.py             # 自动 CV/OCR 后端（包装 run_pipeline）
+│   │   └── manual.py           # WebPlotDigitizer JSON/CSV 导入
 │   ├── io/                     # 图片/PDF 输入
 │   ├── vision/                 # 绘图区、刻度 OCR、轴标题/图例、多面板、折线/散点/柱状抽取
 │   │   ├── structure.py        # 结构门控
@@ -290,7 +312,7 @@ chartrevive/                    # 仓库根（= 作业根目录下的 chartreviv
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
-# 60 passed
+# 76 passed
 ```
 
 覆盖：
@@ -306,7 +328,10 @@ chartrevive/                    # 仓库根（= 作业根目录下的 chartreviv
 - `test_structure.py`：堆叠柱/普通柱/热力图/轴不可标定；
 - `test_classify.py`：图表类型自动识别；
 - `test_style_lint.py`：风格/一致性 lint；
-- `test_metrics.py`：NRMSE 退化情形（单点系列返回 NaN 而非 1e12）。
+- `test_metrics.py`：NRMSE 退化情形（单点系列返回 NaN 而非 1e12）；
+- `test_manual_backend.py`：WebPlotDigitizer JSON/CSV 解析、人工 spec 身份标定、往返；
+- `test_router.py`：auto/manual/reject 路由、审计分、导出 audit.json；
+- `test_cli_manual.py`：CLI 人工数据导入与 audit 退出码。
 
 ---
 
@@ -322,7 +347,9 @@ chartrevive/                    # 仓库根（= 作业根目录下的 chartreviv
 6. **P2 风格 lint**：`style_lint.py` + `cli.py lint`；
 7. **P2 低置信复核队列**：UI 按 `confidence < 0.55` 排序展示并导出 CSV，优先人工核验；
 8. **P2 真实 benchmark**：ChartMimic 100 张可评测图 + 失败分类 + 覆盖图；
-9. **README 指标与测试更新**：合成 30 张 0.00589；真实 100 张中位 0.474（含堆叠柱支持与双轴门控）。
+9. **人工数字化后端 + 路由/审计**：`backends/manual.py` 导入 WebPlotDigitizer JSON/CSV；`router.py` 输出 `auto/manual/reject`；导出包新增 `audit.json`；UI 可直接上传人工数据并显示路由建议；
+10. **PDF 图形候选**：`cli.py pdf-figures` 用 caption + 图形块建议图区并导出裁剪，减少手动框选；
+11. **README 指标与测试更新**：合成 30 张 0.00589；真实 100 张中位 0.474（含堆叠柱支持与双轴门控）。
 
 尚未完成 / 明确边界：
 
@@ -348,6 +375,8 @@ chartrevive/                    # 仓库根（= 作业根目录下的 chartreviv
 - 对数轴的自动标定是 best-effort；极端 formatter 或旋转标签建议手动刻度。
 - 柱状图支持普通/分组/线性轴堆叠柱和黑色误差棒；marker 折线图支持误差棒；log 轴堆叠柱、scatter 自动误差棒仍未支持。
 - 轴标题/图例 OCR 是 best-effort，失败时生成脚本回退到 `x`/`y` 标签。
+- 人工数字化导入假定 WebPlotDigitizer 导出的 x/y 已经是数据坐标（WPD 的常规 CSV/JSON 导出）；不解析 WPD 的像素坐标与轴标定元数据。
+- `pdf-figures` 是 caption + 图形块的启发式建议，不保证覆盖所有期刊版式；最终图区仍建议人工确认。
 - 真实图成功率和精度仍不足：benchmark 中位 NRMSE 0.474，多数图需要人工修正轴/系列后才能用于论文。
 - 抽取的是图像估计值，不能替代作者原始数据；正式使用需人工复核并保留出处。
 

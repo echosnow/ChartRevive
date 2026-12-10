@@ -16,6 +16,7 @@ from chartrevive import __version__
 from chartrevive.codegen.compare import compare_images
 from chartrevive.codegen.generator import load_style, render_code
 from chartrevive.codegen.runner import run_figure_code
+from chartrevive.router import audit_spec
 from chartrevive.schema import ChartSpec
 
 
@@ -31,6 +32,7 @@ This folder is a reproducible package for one figure extracted from a paper.
 - `figure.py` — executable Matplotlib script; reads `data.csv`
 - `style.yaml` — style preset `{style_name}`
 - `preview.png` / `preview.pdf` — rendered figure
+- `audit.json` — routing decision and reliability checks
 - `provenance.json` — source, tool versions, warnings, render/compare result
 
 ## Important caveat
@@ -73,6 +75,12 @@ def export_package(
     code = render_code(spec, style)
     (out_dir / "figure.py").write_text(code, encoding="utf-8")
 
+    audit = audit_spec(spec)
+    (out_dir / "audit.json").write_text(
+        json.dumps(audit, ensure_ascii=False, indent=2, default=str),
+        encoding="utf-8",
+    )
+
     render_result: dict = {"requested": bool(render)}
     compare_result: dict = {}
     if render:
@@ -105,6 +113,7 @@ def export_package(
         "point_count": sum(len(s.points) for s in spec.series),
         "render": render_result,
         "compare": compare_result,
+        "audit": audit,
     }
     (out_dir / "provenance.json").write_text(
         json.dumps(provenance, ensure_ascii=False, indent=2, default=str),
@@ -120,6 +129,7 @@ def export_package(
         "data_json": str(out_dir / "data.json"),
         "code": str(out_dir / "figure.py"),
         "style": str(out_dir / "style.yaml"),
+        "audit": str(out_dir / "audit.json"),
         "provenance": str(out_dir / "provenance.json"),
         "preview": str(out_dir / "preview.png")
         if (out_dir / "preview.png").exists()
